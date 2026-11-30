@@ -4,7 +4,7 @@ import { useMemo } from "preact/hooks";
 import type { BriefParams, LayoutId, Material, OutlineItem, Storyline as Story } from "../deck/types";
 import { estimateDeck } from "../ai/pipeline";
 import { estimateFactcheckForPages } from "../ai/factcheck";
-import { fmtRange, fmtCU } from "../ai/models";
+import { fmtRange, fmtCU, quality } from "../ai/models";
 import { isOffline } from "./services";
 
 const LAYOUT_LABEL: Record<string, string> = { cover: "封面", closing: "结尾", bullets: "要点", stats: "数据卡", compare: "对比", chart: "图表", table: "表格" };
@@ -29,7 +29,7 @@ export function Storyline({ brief, material, story, storyCost, verify, onVerify,
     if (!verify) return d;
     const v = estimateFactcheckForPages(material, story.items.length);
     return [d[0] + v[0], d[1] + v[1]] as [number, number];
-  }, [brief, material, story, verify]);
+  }, [brief, material, story, verify, quality.value]);
   const setItems = (items: OutlineItem[]) => onStory({ ...story, items: items.map((it, i) => ({ ...it, id: `s${i + 1}` })) });
   const upd = (i: number, patch: Partial<OutlineItem>) => setItems(story.items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
   const move = (i: number, d: number) => {

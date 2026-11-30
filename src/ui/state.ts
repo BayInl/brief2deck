@@ -1,6 +1,8 @@
 // App-wide reactive state (Preact signals).
 import { signal } from "@preact/signals";
 import { call, connect } from "../sdk/anna";
+import { quality, type Quality } from "../ai/models";
+import { hostKV } from "../store/repo";
 
 export const connected = signal<boolean | null>(null); // null = connecting
 export const balance = signal<number | null>(null);
@@ -18,4 +20,11 @@ export async function boot(): Promise<void> {
   if (!anna) return;
   await call("window", "set_title", { title: "汇报成稿 Brief2Deck" }).catch(() => 0);
   await refreshBalance();
+  const prefs = await hostKV.get<{ quality?: Quality }>("prefs").catch(() => null);
+  if (prefs?.quality === "standard" || prefs?.quality === "saver") quality.value = prefs.quality;
+}
+
+export function setQuality(q: Quality): void {
+  quality.value = q;
+  if (connected.value) void hostKV.set("prefs", { quality: q }).catch(() => undefined);
 }

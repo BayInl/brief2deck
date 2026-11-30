@@ -1,7 +1,7 @@
 // LLM adapter: host implementation (Anna llm.complete / llm.stream with model fallback and
 // cost accounting) and an offline mock for development / standalone preview (0 CU).
 import { getRuntime, HostError, toHostError } from "../sdk/anna";
-import { MODEL_CHAIN, modelByName, costCU, type ModelInfo } from "./models";
+import { MODEL_CHAIN, QUALITY_ORDER, quality, modelByName, costCU, type ModelInfo } from "./models";
 
 export interface LlmRequest {
   system: string;
@@ -57,17 +57,14 @@ function isModelError(e: HostError): boolean {
 const messages = (req: LlmRequest) => [{ role: "user", content: { type: "text", text: req.user } }];
 
 export function hostLlm(opts: { force?: () => number | null } = {}): LlmAdapter {
-  let preferred = 0; // index of the last model that worked
-
   async function withFallback<T>(fn: (m: ModelInfo) => Promise<T>, started: () => boolean): Promise<T> {
     let lastErr: unknown;
     const forced = opts.force?.() ?? null;
     for (let k = 0; k < MODEL_CHAIN.length; k++) {
-      const idx = forced != null ? forced : (preferred + k) % MODEL_CHAIN.length;
+      const idx = forced != null ? forced : QUALITY_ORDER[quality.value][k];
       if (forced != null && k > 0) break; // debug: no fallback when a model is forced
       try {
         const r = await fn(MODEL_CHAIN[idx]);
-        preferred = idx;
         return r;
       } catch (e) {
         const he = toHostError(e);

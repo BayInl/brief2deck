@@ -9,7 +9,7 @@ import { summarise } from "../deck/verify";
 import { availableLayouts, convertLayout } from "../deck/convert";
 import { estimateRewrite } from "../ai/pipeline";
 import { applyFix, estimateFactcheck, type FactIssue } from "../ai/factcheck";
-import { fmtRange } from "../ai/models";
+import { fmtRange, quality } from "../ai/models";
 import { buildDeck } from "./build";
 import { deliverPptx, type DeliverStage } from "../export/deliver";
 import { SlideEditor } from "./SlideEditor";
@@ -68,7 +68,7 @@ export function Editor(props: EditorProps) {
   const dataBox = cur.boxes.find((b) => b.kind === "chart" || b.kind === "table");
   const dataCount = dataBox && (dataBox.kind === "chart" || dataBox.kind === "table") ? dataBox.data.series.reduce((n, s) => n + s.values.filter((v) => v != null).length, 0) : 0;
   const sumAll = built.checks.filter((_, k) => ready[k] !== false).map(summarise).reduce((a, b) => ({ v: a.v + b.v, d: a.d + b.d, u: a.u + b.u }), { v: 0, d: 0, u: 0 });
-  const rewriteEst = useMemo(() => estimateRewrite(brief, material, slide), [brief, material, slide]);
+  const rewriteEst = useMemo(() => estimateRewrite(brief, material, slide), [brief, material, slide, quality.value]);
   const snaps = snapCount(slide.id);
   // Drop findings the user already fixed by hand (quote no longer present).
   const live = (issues ?? []).filter((it) => {
@@ -76,7 +76,7 @@ export function Editor(props: EditorProps) {
     return !!s && !!applyFix(s, it);
   });
   const issuesOf = (sid: string) => live.filter((it) => it.slideId === sid);
-  const fcEst = useMemo(() => estimateFactcheck(brief, material, deck), [brief, material, deck]);
+  const fcEst = useMemo(() => estimateFactcheck(brief, material, deck), [brief, material, deck, quality.value]);
 
   async function download() {
     setErr("");

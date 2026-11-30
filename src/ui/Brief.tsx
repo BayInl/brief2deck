@@ -4,7 +4,8 @@ import type { BriefParams, Material, ThemeId } from "../deck/types";
 import { SCENES } from "../deck/types";
 import { SAMPLE_MATERIAL, sampleDeck } from "../deck/sample";
 import { estimateStoryline } from "../ai/pipeline";
-import { fmtRange, MODEL_CHAIN } from "../ai/models";
+import { fmtRange, MODEL_CHAIN, QUALITY_LABEL, QUALITY_ORDER, quality } from "../ai/models";
+import { setQuality } from "./state";
 import { SlideView } from "../render/SlideView";
 import { THEMES } from "../render/theme";
 import { buildDeck } from "./build";
@@ -32,7 +33,7 @@ export function Brief({ brief, materialText, material, busy, error, onBrief, onM
   const set = <K extends keyof BriefParams>(k: K, v: BriefParams[K]) => onBrief({ ...brief, [k]: v });
   const over = material.tokens > TOKEN_LIMIT;
   const empty = !materialText.trim() && !brief.topic.trim();
-  const est = useMemo(() => estimateStoryline(brief, material), [brief, material]);
+  const est = useMemo(() => estimateStoryline(brief, material), [brief, material, quality.value]);
   const ratio = Math.min(1, material.tokens / TOKEN_LIMIT);
   const covers = useMemo(() => {
     const base = sampleDeck(0);
@@ -178,9 +179,17 @@ export function Brief({ brief, materialText, material, busy, error, onBrief, onM
               {busy ? "正在生成故事线…" : "生成故事线"}
               <span class="cost">{fmtRange(est)}</span>
             </button>
+            <div class="seg q-seg" role="radiogroup" aria-label="生成质量">
+              {(["standard", "saver"] as const).map((q) => (
+                <button key={q} role="radio" aria-checked={quality.value === q} class={quality.value === q ? "on" : ""} title={q === "standard" ? "MiniMax M3：标题更准，一份约 2–3 CU" : "Qwen Flash：更便宜，一份约 1 CU"} onClick={() => setQuality(q)}>
+                  {QUALITY_LABEL[q]}
+                  <small>{q === "standard" ? "≈2–3 CU/份" : "≈1 CU/份"}</small>
+                </button>
+              ))}
+            </div>
             <div class="fine">
               <Icon name="info" />
-              先出故事线给你确认，确认后才生成全文。模型 {MODEL_CHAIN[0].label}，调用后显示实际扣费。
+              先出故事线，确认后才生成全文。模型 {MODEL_CHAIN[QUALITY_ORDER[quality.value][0]].label}。
             </div>
           </div>
           <a

@@ -4,6 +4,8 @@
 // Hints match by substring, so every hint here must be unique in the catalogue
 // (e.g. "gpt-5.6-luna" would also match "gpt-5.6-luna-pro", whose thinking cannot be disabled).
 
+import { signal } from "@preact/signals";
+
 export interface ModelInfo {
   hint: string;
   label: string;
@@ -20,6 +22,14 @@ export const MODEL_CHAIN: ModelInfo[] = [
   { hint: "qwen3.7-plus", label: "Qwen 3.7 Plus", inCU: 1069.32, outCU: 1425.8, tps: 45 },
 ];
 
+/** 标准质量 = MiniMax M3（标题更准、成稿更稳）；省额度 = Qwen Flash（约 40% 的价格）。 */
+export type Quality = "standard" | "saver";
+/** Indices into MODEL_CHAIN, tried in this order (the dear Plus model is always last). */
+export const QUALITY_ORDER: Record<Quality, number[]> = { standard: [1, 0, 2], saver: [0, 1, 2] };
+export const QUALITY_LABEL: Record<Quality, string> = { standard: "标准质量", saver: "省额度" };
+export const quality = signal<Quality>("standard");
+export const activeModel = (): ModelInfo => MODEL_CHAIN[QUALITY_ORDER[quality.value][0]];
+
 export const MIN_CHARGE = 0.01;
 
 export function costCU(m: ModelInfo, inputTokens: number, outputTokens: number): number {
@@ -27,7 +37,7 @@ export function costCU(m: ModelInfo, inputTokens: number, outputTokens: number):
 }
 
 /** Range shown before a call: typical (≈60% of the output cap used) … worst case (cap fully used). */
-export function estimateRange(inputTokens: number, maxTokens: number, typicalOut: number, m: ModelInfo = MODEL_CHAIN[0]): [number, number] {
+export function estimateRange(inputTokens: number, maxTokens: number, typicalOut: number, m: ModelInfo = activeModel()): [number, number] {
   return [costCU(m, inputTokens, typicalOut), costCU(m, inputTokens, maxTokens)];
 }
 

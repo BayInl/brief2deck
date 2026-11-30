@@ -152,3 +152,9 @@
 .step.link:hover { background: rgba(29, 26, 22, 0.05); }
 .cb2 { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
 .cb2 input { accent-color: var(--seal); width: 15px; height: 15px; }
+
+.q-seg { display: flex; width: 100%; margin: 8px 0 6px; }
+.q-seg button { flex: 1; height: 34px; padding: 0 10px; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; font: 600 13px var(--f-cn, inherit); }
+.q-seg button small { font-weight: 400; font-size: 11px; color: var(--muted, #8a8a8a); }
+.q-seg button.on { background: var(--ink, #1f2a44); color: #fff; }
+.q-seg button.on small { color: rgba(255, 255, 255, 0.75); }

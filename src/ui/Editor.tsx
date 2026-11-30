@@ -21,7 +21,6 @@ import { fit169, fixable, LAYOUT_NAME, layoutName, pathLabel, precheck, precheck
 import { Present } from "./Present";
 import { Precheck } from "./Precheck";
 
-type Deliver = (deck: Deck, built: ReturnType<typeof buildDeck>, onStage: (s: DeliverStage) => void, material?: Material) => ReturnType<typeof deliverPptx>;
 const QUICK = ["更简洁", "观点更鲜明", "换成对比", "口语化讲稿"];
 
 export interface EditorProps {
@@ -164,7 +163,7 @@ export function Editor(props: EditorProps) {
     setPre(null);
     try {
       // material: added by pptx export
-      await (deliverPptx as unknown as Deliver)(deck, built, setStage, material);
+      await deliverPptx(deck, built, setStage, material);
       setStage(null);
       const name = safeFilename(deck.title || "汇报").replace(/\.pptx$/, "");
       const withNotes = deck.slides.some((x) => x.notes?.trim());

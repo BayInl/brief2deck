@@ -24,6 +24,13 @@ function App() {
       <h1 style={{ fontSize: 20 }}>汇报成稿 Brief2Deck</h1>
       <p>{status}</p>
       {balance != null && <p>余额 {balance} CU</p>}
+      {__ANNA_DEBUG__ && (
+        <p>
+          <button onClick={() => call("window", "open_view", { view: "debug" }).catch((e) => setStatus(`open_view 失败：${e.code} ${e.message}`))}>
+            打开 Spike 面板（仅调试构建）
+          </button>
+        </p>
+      )}
     </main>
   );
 }

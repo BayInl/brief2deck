@@ -27,10 +27,10 @@ Anna staging 上的 App：贴材料，出**数字可追溯**的汇报 PPT，导�
 | AI 核验 | ≈ 0.7 | ≈ 0.2–0.5 |
 | 单页 AI 重写 | ≈ 0.2–0.5 | ≈ 0.1 |
 
-生成前显示预估，生成后显示实际扣费；版式切换、示例稿件、导出均为 0 CU。开发与真实测试累计约 12 CU，明细见 [`docs/cost-log.csv`](docs/cost-log.csv)，测试记录见 [`docs/test-report.md`](docs/test-report.md)。
+生成前显示预估，生成后显示实际扣费；版式切换、示例稿件、导出均为 0 CU。开发与真实测试累计约 15 CU，明细见 [`docs/cost-log.csv`](docs/cost-log.csv)，测试记录见 [`docs/test-report.md`](docs/test-report.md)。
 
 ## 技术栈
-Preact + @preact/signals + Vite + TypeScript；pptxgenjs；vitest（99 个测试）。预览与 PPTX 共用同一套定位盒布局（1280×720）。离线（不在 Anna 内）时自动使用 0 CU 的模拟模型，便于本地开发。
+Preact + @preact/signals + Vite + TypeScript；pptxgenjs；vitest（205 个测试）。预览与 PPTX 共用同一套定位盒布局（1280×720）。离线（不在 Anna 内）时自动使用 0 CU 的模拟模型，便于本地开发。
 
 ## 开发
 ```bash

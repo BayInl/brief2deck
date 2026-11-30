@@ -22,3 +22,4 @@ time,env,call,hint,model,provider,input_tokens,output_tokens,max_tokens,thinking
 2026-11-30T21:40+08:00,staging draft rev23,storyline (test6 标准档),minimax-m3,minimax/minimax-m3,openrouter,,,,off,0.72,,default mode routes to minimax
 2026-11-30T21:40+08:00,staging draft rev23,deck (test6),minimax-m3,minimax/minimax-m3,openrouter,,,,off,1.53,,
 2026-11-30T21:41+08:00,staging draft rev23,factcheck (test6),minimax-m3,minimax/minimax-m3,openrouter,,,,off,0.66,,3 issues flagged
+2026-11-30T22:20+08:00,staging draft rev24 (release build),storyline+deck+factcheck (test7 省额度档 topic-only),qwen3.8-flash,qwen3.8-flash,,,,,off,0.95,987.81,release smoke; no debug dock; saved to library

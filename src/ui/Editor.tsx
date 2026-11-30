@@ -67,6 +67,17 @@ export function Editor(props: EditorProps) {
   const [applying, setApplying] = useState(false);
   // The rewrite box is collapsible so it never crushes the fields in a short (≈560 px) window.
   const [rwOpen, setRwOpen] = useState(() => window.innerHeight > 720);
+  // Follow the window: collapse the rewrite box when the app window becomes short, reopen when it grows tall again.
+  useEffect(() => {
+    let tall = window.innerHeight > 720;
+    const onResize = () => {
+      const now = window.innerHeight > 720;
+      if (now !== tall) setRwOpen(now);
+      tall = now;
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   const thumbsRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const rwRef = useRef<HTMLTextAreaElement>(null);

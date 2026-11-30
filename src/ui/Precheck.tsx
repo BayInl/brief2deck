@@ -48,7 +48,7 @@ export function Precheck({ result, onJump, onDownload, onCancel }: PrecheckProps
         <h3 id="pc-title">下载前检查</h3>
         <p class="pc-sum">还有 {parts.join("、")}。可以先改好再下载，也可以直接下载后在 PowerPoint 里改。</p>
         <div class="pc-body scroll">
-          <Group title="[待补充]" hint="材料里没有的数字或事实，留空待填" pages={result.gaps} unit={(c) => `${c} 处`} onJump={onJump} />
+          <Group title="待补数据" hint="材料里没有的数字或事实，PPT 里会黄底高亮" pages={result.gaps} unit={(c) => `${c} 处`} onJump={onJump} />
           <Group title="文字过长" hint="缩到最小字号仍放不下，导出后会溢出文本框" pages={result.overflow} unit={(c) => `${c} 个文本框`} onJump={onJump} />
           <Group title="AI 核验待处理" hint="与材料不符或依据不足的说法" pages={result.issues} unit={(c) => `${c} 处`} onJump={onJump} />
         </div>

@@ -5,7 +5,7 @@ import { DeckRepo, hostKV, memoryKV } from "../store/repo";
 import { signal } from "@preact/signals";
 import type { LedgerEntry } from "../ai/llm";
 import { HostError } from "../sdk/anna";
-import { connected, refreshBalance, spent } from "./state";
+import { connected, recordBill, refreshBalance } from "./state";
 
 /** Debug builds: force one model of MODEL_CHAIN (index) for comparisons; null = normal routing. */
 export const forcedModel = signal<number | null>(null);
@@ -32,9 +32,10 @@ export function getRepo(): DeckRepo {
 
 export const isOffline = () => connected.value === false;
 
-// Cost accounting: every LLM call adds its charged CU to the current deck meter.
+// Cost accounting: every LLM call adds its charged CU (model + purpose) to the current deck's bill.
+// The ledger is the single source of truth — calls whose result is later discarded (parse errors) still count.
 onLedger((e) => {
-  spent.value = Math.round((spent.value + e.cost) * 100) / 100;
+  recordBill({ at: e.at, purpose: e.purpose, model: e.model, cost: e.cost });
   if (__ANNA_DEBUG__) debugLog.value = [e, ...debugLog.value].slice(0, 6);
   if (connected.value) void refreshBalance();
   // Keep a console trail for docs/cost-log.csv during real testing.

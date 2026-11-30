@@ -1,5 +1,8 @@
 import { Fragment, type ComponentChildren } from "preact";
+import { useCallback, useState } from "preact/hooks";
 import { balance, connected, spent } from "./state";
+import { fmtSpent } from "./logic";
+import { BillPopover } from "./Bill";
 
 const STEPS = ["材料", "故事线", "成稿"];
 const NUM = ["壹", "贰", "叁"];
@@ -15,6 +18,8 @@ export interface TopbarProps {
 }
 
 export function Topbar({ step, reachable = [], onStep, onLibrary, libraryCount, children }: TopbarProps) {
+  const [billOpen, setBillOpen] = useState(false);
+  const closeBill = useCallback(() => setBillOpen(false), []);
   return (
     <header class="topbar">
       <div class="brand">
@@ -55,11 +60,20 @@ export function Topbar({ step, reachable = [], onStep, onLibrary, libraryCount, 
             我的稿件{libraryCount ? ` · ${libraryCount}` : ""}
           </button>
         )}
-        <div class="meter" title={connected.value === false ? "未连接 Anna：离线演示模式" : "余额来自 llm.catalog（免费查询）；本份 = 这份稿件已花费的额度"}>
-          <span class="coin" />
-          <span class="lbl">余额</span> <b>{balance.value != null ? balance.value : connected.value === false ? "—" : "…"}</b> CU
-          <span class="sep" />
-          <span class="lbl">本份</span> <b class="spent">{Math.round(spent.value * 100) / 100}</b>
+        <div class="meter-wrap">
+          <button
+            class="meter"
+            aria-haspopup="dialog"
+            aria-expanded={billOpen}
+            title={connected.value === false ? "未连接 Anna：离线演示模式 · 点击查看本份花费明细" : "点击查看本份稿件的花费明细"}
+            onClick={() => setBillOpen(!billOpen)}
+          >
+            <span class="coin" />
+            <span class="lbl">余额</span> <b>{balance.value != null ? balance.value : connected.value === false ? "—" : "…"}</b> CU
+            <span class="sep" />
+            <span class="lbl-k">本份</span> <b class="spent">{fmtSpent(spent.value)}</b> CU
+          </button>
+          {billOpen && <BillPopover onClose={closeBill} />}
         </div>
       </div>
     </header>

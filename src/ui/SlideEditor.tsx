@@ -30,6 +30,12 @@ export function SlideEditor({ slide, material, onChange }: { slide: Slide; mater
         <>
           {slide.variant !== "closing" && <Field label="小标题" value={slide.kicker ?? ""} max={16} onChange={(v) => set({ kicker: v } as Partial<Slide>)} />}
           <Field label="副标题" value={slide.subtitle ?? ""} max={40} multiline onChange={(v) => set({ subtitle: v } as Partial<Slide>)} />
+          {slide.variant === "closing" && (
+            <>
+              <Field label="回顾要点（每行一条）" value={(slide.points ?? []).join("\n")} multiline onChange={(v) => set({ points: lines(v).length ? lines(v) : undefined } as Partial<Slide>)} />
+              <Field label="需要的支持 / 待决策（每行一条）" value={(slide.asks ?? []).join("\n")} multiline onChange={(v) => set({ asks: lines(v).length ? lines(v) : undefined } as Partial<Slide>)} />
+            </>
+          )}
         </>
       )}
       {slide.layout === "bullets" &&

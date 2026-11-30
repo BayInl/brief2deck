@@ -1,13 +1,23 @@
 // App-wide reactive state (Preact signals).
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import { call, connect } from "../sdk/anna";
 import { quality, type Quality } from "../ai/models";
 import { hostKV } from "../store/repo";
+import { addEntry, billTotal, EMPTY_BILL, type Bill, type BillEntry } from "./logic";
 
 export const connected = signal<boolean | null>(null); // null = connecting
 export const balance = signal<number | null>(null);
-/** CU spent on the current deck (sum of _meta.quotaConsumed). */
-export const spent = signal(0);
+/** The current deck's CU bill (calls collected from the LLM ledger; App decides when a new bill starts). */
+export const bill = signal<Bill>(EMPTY_BILL);
+/** CU spent on the current deck (sum of _meta.quotaConsumed) — always derived from the bill, never set directly. */
+export const spent = computed(() => billTotal(bill.value));
+
+export function resetBill(kind: Bill["kind"] = "live", base = 0): void {
+  bill.value = { kind, base, entries: [] };
+}
+export function recordBill(e: BillEntry): void {
+  bill.value = addEntry(bill.value, e);
+}
 
 export async function refreshBalance(): Promise<void> {
   const cat = await call<{ quota?: { remainingCU?: number } }>("llm", "catalog", {}).catch(() => null);

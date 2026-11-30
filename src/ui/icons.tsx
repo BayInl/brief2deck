@@ -5,6 +5,7 @@ const PATHS: Record<string, string> = {
   doc: "M5 4h10l4 4v12H5zM14 4v5h5",
   list: "M4 5h16M4 12h16M4 19h10",
   info: "M12 8v5M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+  play: "M8 5.5v13l10.5-6.5z",
 };
 
 export function Icon({ name, size = 16 }: { name: keyof typeof PATHS | string; size?: number }) {

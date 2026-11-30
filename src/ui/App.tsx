@@ -10,7 +10,8 @@ import { normalizeSlide } from "../ai/normalize";
 import { applyFix, factcheckDeck, type FactIssue } from "../ai/factcheck";
 import { toHostError } from "../sdk/anna";
 import type { DeckSummary, Snapshot } from "../store/repo";
-import { boot, connected, spent } from "./state";
+import { bill, boot, connected, resetBill, spent } from "./state";
+import { storyCostOf, storyKey } from "./logic";
 import { getLlm, getRepo } from "./services";
 import { Topbar } from "./Topbar";
 import { Brief } from "./Brief";
@@ -37,7 +38,6 @@ export function App() {
   const [materialText, setMaterialText] = useState("");
   const material = useMemo(() => parseMaterial(materialText), [materialText]);
   const [story, setStory] = useState<Story | null>(null);
-  const [storyCost, setStoryCost] = useState(0);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [ready, setReady] = useState<boolean[]>([]);
   const [partial, setPartial] = useState<{ index: number; text: string } | null>(null);
@@ -52,7 +52,10 @@ export function App() {
   const [checking, setChecking] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
-  const deckCost = useRef(0);
+  /** storyKey() of the last storyline run: same key = regenerate (the bill accumulates), new key = brand-new deck. */
+  const lastStoryKey = useRef<string | null>(null);
+  /** AI rewrites in flight (they charge the current deck, so switching decks waits for them). */
+  const rewritingRef = useRef(0);
 
   useEffect(() => {
     void boot().then(() => getRepo().list().then(setLibrary).catch(() => undefined));
@@ -80,7 +83,7 @@ export function App() {
     const d = deckRef.current;
     if (!d || sampleRef.current) return;
     try {
-      await getRepo().save({ deck: d, storyline: storyRef.current ?? undefined, brief: briefRef.current, materialText: textRef.current, cost: deckCost.current, issues: issuesRef.current });
+      await getRepo().save({ deck: d, storyline: storyRef.current ?? undefined, brief: briefRef.current, materialText: textRef.current, cost: spent.peek(), issues: issuesRef.current });
       setLibrary(await getRepo().list());
     } catch (e) {
       setError(friendly(e));
@@ -107,14 +110,17 @@ export function App() {
   async function makeStoryline() {
     setError("");
     setBusy("story");
-    spent.value = 0;
-    deckCost.current = 0;
+    // Save the open deck with its own total before this run's calls are billed.
+    await flushPending();
+    // CU meter: a brand-new deck (material or brief changed since the last storyline) starts from 0;
+    // regenerating for the same material / brief accumulates (also on top of a reopened deck's saved total).
+    const key = storyKey(brief, materialText);
+    if (key !== lastStoryKey.current || bill.peek().kind === "sample") resetBill();
+    lastStoryKey.current = key;
     abort.current = new AbortController();
     try {
       const r = await generateStoryline(getLlm(), brief, material, abort.current.signal);
       setStory(r.storyline);
-      setStoryCost(r.cost);
-      deckCost.current += r.cost;
       setSample(false);
       setScreen(2);
     } catch (e) {
@@ -165,7 +171,6 @@ export function App() {
         },
         abort.current.signal,
       );
-      deckCost.current += r.cost;
       ok = true;
       if (r.filled.length) setError(`有 ${r.filled.length} 页 AI 没有写完，已用故事线内容占位，可以点"AI 重写本页"补全。`);
     } catch (e) {
@@ -188,7 +193,6 @@ export function App() {
     setChecking(true);
     try {
       const r = await factcheckDeck(getLlm(), brief, material, deckRef.current?.id === d.id ? deckRef.current : d);
-      deckCost.current += r.cost;
       // The user may have switched to another deck meanwhile: then these issues belong to nobody.
       if (deckRef.current?.id === d.id) {
         setIssues(r.issues);
@@ -235,18 +239,20 @@ export function App() {
     const d0 = deckRef.current;
     if (!d0) return;
     setError("");
+    rewritingRef.current++;
     try {
       if (!sampleRef.current) {
         const snaps = await getRepo().pushSnapshot(d0.id, d0.slides[index]);
         if (deckRef.current?.id === d0.id) setSnaps(snaps);
       }
       const r = await rewriteSlide(getLlm(), brief, material, d0, index, instruction);
-      deckCost.current += r.cost;
       const d = deckRef.current;
       if (!d || d.id !== d0.id) return;
       updateDeck({ ...d, slides: d.slides.map((x) => (x.id === r.slide.id ? r.slide : x)), updatedAt: Date.now() });
     } catch (e) {
       setError(friendly(e));
+    } finally {
+      rewritingRef.current--;
     }
   }
   async function onUndo(index: number) {
@@ -262,7 +268,7 @@ export function App() {
 
   // ── library / sample ───────────────────────────────────────────────────────
   function openSample() {
-    if (busy || checking) return;
+    if (busy || checking || rewritingRef.current) return;
     void flushPending();
     setSample(true);
     sampleRef.current = true;
@@ -273,14 +279,15 @@ export function App() {
     setReady(d.slides.map(() => true));
     setStory(null);
     setIssues(null);
-    spent.value = 0;
+    resetBill("sample");
+    lastStoryKey.current = null;
     setError("");
     setScreen(3);
   }
   async function openDeck(id: string) {
     setShowLib(false);
-    if (busy || checking) {
-      setError("正在生成或核验中，请等它结束（或先点停止）再打开其他稿件。");
+    if (busy || checking || rewritingRef.current) {
+      setError("正在生成、核验或重写中，请等它结束（或先点停止）再打开其他稿件。");
       return;
     }
     await flushPending();
@@ -294,21 +301,24 @@ export function App() {
     commitDeck(rec.deck, false);
     setReady(rec.deck.slides.map(() => true));
     setIssues(rec.issues ?? null);
-    deckCost.current = rec.cost;
-    spent.value = rec.cost;
+    // Reopened: only the saved total is known (individual calls are not stored).
+    resetBill("saved", rec.cost);
+    lastStoryKey.current = storyKey(rec.brief, rec.materialText);
     setSnaps(await getRepo().snapshots(id));
     setError("");
     setScreen(3);
   }
   async function removeDeck(id: string) {
     if (deckRef.current?.id === id) {
-      if (busy || checking) {
-        setError("这份稿件正在生成或核验，请先停止再删除。");
+      if (busy || checking || rewritingRef.current) {
+        setError("这份稿件正在生成、核验或重写，请先停止再删除。");
         return;
       }
       window.clearTimeout(saveTimer.current); // never let a pending autosave resurrect it
       pending.current = false;
       commitDeck(null, false);
+      resetBill();
+      lastStoryKey.current = null;
       setScreen(1);
     }
     await getRepo().remove(id);
@@ -333,7 +343,7 @@ export function App() {
       {screen === 2 && story && (
         <>
           {topbar()}
-          <Storyline brief={brief} material={material} story={story} storyCost={storyCost} verify={verify} onVerify={setVerify} busy={!!busy} error={error} onStory={setStory} onRegenerate={makeStoryline} onConfirm={makeDeck} />
+          <Storyline brief={brief} material={material} story={story} storyCost={storyCostOf(bill.value)} verify={verify} onVerify={setVerify} busy={!!busy} error={error} onStory={setStory} onRegenerate={makeStoryline} onConfirm={makeDeck} />
         </>
       )}
       {screen === 3 && deck && (
@@ -355,7 +365,7 @@ export function App() {
           issues={issues}
           checking={checking}
           onFactcheck={() => deckRef.current && void runFactcheck(deckRef.current)}
-          onApplyIssue={(i) => void applyIssue(i)}
+          onApplyIssue={applyIssue}
           onIgnoreIssue={ignoreIssue}
           renderTopbar={(a) => topbar(a)}
         />

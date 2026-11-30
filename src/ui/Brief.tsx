@@ -55,7 +55,7 @@ export function Brief({ brief, materialText, material, busy, error, onBrief, onM
           <div class="desk-actions">
             <button class="btn" onClick={() => onMaterial(SAMPLE_MATERIAL)}>
               <Icon name="doc" />
-              填入示例材料
+              填入示例材料（0 CU，可改）
             </button>
             <button class="btn ghost" onClick={() => onMaterial("")} disabled={!materialText}>
               清空
@@ -201,9 +201,9 @@ export function Brief({ brief, materialText, material, busy, error, onBrief, onM
             }}
           >
             <span>
-              没有材料？<b>打开示例稿件</b>
+              没有材料？<b>直接看示例成稿（0 CU）</b>
             </span>
-            <span class="tag muted">0 CU</span>
+            <span class="tag muted">不调用 AI</span>
           </a>
         </div>
       </aside>

@@ -11,6 +11,7 @@ import { buildDeck } from "./build";
 import { deliverPptx, type DeliverStage } from "../export/deliver";
 import { Icon } from "./icons";
 import { Topbar } from "./Topbar";
+import { call } from "../sdk/anna";
 
 const LAYOUT_NAME: Record<string, string> = { cover: "封面", bullets: "要点", chart: "图表", stats: "数据卡", compare: "对比", table: "表格" };
 
@@ -183,6 +184,11 @@ export function Viewer({ deck, material, onDeck, sample }: { deck: Deck; materia
           </div>
           <div class="props-foot">
             <p class="empty-note">单页 AI 重写、换版式和文字编辑将在下一步加入。</p>
+            {__ANNA_DEBUG__ && (
+              <button class="btn sm" onClick={() => void call("window", "open_view", { view: "debug" })}>
+                打开 Spike 面板（调试构建）
+              </button>
+            )}
           </div>
         </aside>
       </main>

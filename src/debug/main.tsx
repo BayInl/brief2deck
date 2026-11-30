@@ -82,28 +82,15 @@ function App() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const cat: any = await call("llm", "catalog", {});
         const { models = [], ...rest } = cat ?? {};
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const pick = (m: any) => ({
-          name: m.modelName,
-          def: m.isPlatformDefault,
-          pref: m.isUserPreferred,
-          price: m.pricing,
-          maxOut: m.capabilities?.maxOutputTokens,
-          ctx: m.capabilities?.contextLength,
-          thinking: m.capabilities?.thinking,
-          structured: m.capabilities?.supportsStructuredOutput,
-        });
         const byType: Record<string, number> = {};
         for (const m of models) for (const s of m.serviceTypes ?? []) byType[s] = (byType[s] ?? 0) + 1;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const line = (m: any) => `${m.modelName}${m.isPlatformDefault ? " [默认]" : ""} | in ${m.pricing?.inputCU ?? "-"} | out ${m.pricing?.outputCU ?? "-"} | think ${m.capabilities?.thinking?.supported ? (m.capabilities.thinking.canDisable ? "可关" : "不可关") : "无"} | json ${m.capabilities?.supportsStructuredOutput ? "Y" : "-"}`;
         return {
           rest,
           byType,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          text: models.filter((m: any) => m.serviceTypes?.includes("text")).map(pick),
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          imageDefaults: models
-            .filter((m: any) => m.serviceTypes?.some((s: string) => s.startsWith("image")) && (m.isPlatformDefault || m.isUserPreferred))
-            .map((m: any) => ({ name: m.modelName, def: m.isPlatformDefault, pref: m.isUserPreferred, price: m.pricing })),
+          text: models.filter((m: any) => m.serviceTypes?.includes("text")).map(line).sort(),
         };
       },
     ],

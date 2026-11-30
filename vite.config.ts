@@ -33,6 +33,11 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     sourcemap: false,
     rollupOptions: {
+      // Keep each entry (index / debug) in its own chunk — merging entries into one chunk runs both
+      // entry modules' top-level render code. Only vendor code is grouped; pptxgenjs stays lazy.
+      output: {
+        manualChunks: (id) => (id.includes("node_modules/pptxgenjs") || id.includes("node_modules/jszip") ? "pptxgen" : id.includes("node_modules") ? "vendor" : undefined),
+      },
       input: {
         index: resolve(__dirname, "web/index.html"),
         ...(debug ? { debug: resolve(__dirname, "web/debug.html") } : {}),
@@ -41,7 +46,7 @@ export default defineConfig({
   },
   test: {
     root: __dirname,
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     environment: "node",
   },
 });

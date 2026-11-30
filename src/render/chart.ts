@@ -61,3 +61,32 @@ export function constantValue(values: (number | null)[]): number | null {
   const v = values.filter((x): x is number => x != null);
   return v.length && v.every((x) => x === v[0]) ? v[0] : null;
 }
+
+/** Value-label font size on the 1280 canvas (PPTX uses the same size in pt × 0.75). */
+export const LABEL_PX = 22;
+
+/**
+ * Split a horizontal reference line into segments that skip value labels it would cross.
+ * Labels sit just above each bar top (Office's default "outside end"), centred on the bar.
+ */
+export function refLineSegments(x0: number, x1: number, lineY: number, bars: { cx: number; top: number; text: string }[]): [number, number][] {
+  const gaps = bars
+    .filter((b) => {
+      const bottom = b.top - 2;
+      const top = bottom - LABEL_PX * 1.25;
+      return lineY >= top - 3 && lineY <= bottom + 3;
+    })
+    .map((b) => {
+      const w = [...b.text].length * LABEL_PX * 0.62 + 16;
+      return [b.cx - w / 2, b.cx + w / 2] as [number, number];
+    })
+    .sort((a, b) => a[0] - b[0]);
+  const segs: [number, number][] = [];
+  let at = x0;
+  for (const [g0, g1] of gaps) {
+    if (g0 > at) segs.push([at, Math.min(g0, x1)]);
+    at = Math.max(at, g1);
+  }
+  if (at < x1) segs.push([at, x1]);
+  return segs.filter(([a, b]) => b - a > 4);
+}

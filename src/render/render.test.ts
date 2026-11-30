@@ -139,3 +139,17 @@ describe("slide backgrounds", () => {
     expect(s4).toContain("0F2547");
   });
 });
+
+describe("refLineSegments", () => {
+  it("breaks the target line around a label it would cross", async () => {
+    const { refLineSegments } = await import("./chart");
+    // bar top 20px below the line → its label (above the bar) sits on the line
+    const segs = refLineSegments(0, 600, 100, [
+      { cx: 100, top: 60, text: "1,200" },
+      { cx: 300, top: 120, text: "1,080" },
+    ]);
+    expect(segs.length).toBe(2);
+    expect(segs[0][1]).toBeLessThan(300 - 30);
+    expect(segs[1][0]).toBeGreaterThan(300 + 30);
+  });
+});

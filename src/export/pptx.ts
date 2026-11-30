@@ -5,7 +5,7 @@ import type PptxGenJS from "pptxgenjs";
 import type { Deck } from "../deck/types";
 import type { Box, Para, TextBox } from "../render/boxes";
 import { pptxFont, THEMES, type Theme } from "../render/theme";
-import { barWidth, chartSeries, constantValue, fmtCell, niceAxis, PLOT } from "../render/chart";
+import { barWidth, chartSeries, constantValue, fmtCell, fmtValue, LABEL_PX, niceAxis, PLOT, refLineSegments } from "../render/chart";
 import type { BuiltSlide } from "../render/fit";
 
 const IN = (px: number) => px / 96;
@@ -146,7 +146,7 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
     valGridLine: { color: C(theme.line), style: "solid", size: 1 },
     valAxisLabelFormatCode: fmt,
     dataLabelFontFace: "Microsoft YaHei",
-    dataLabelFontSize: 14,
+    dataLabelFontSize: PT(LABEL_PX),
     dataLabelFontBold: true,
     dataLabelColor: C(theme.ink),
     altText: `${b.data.tableName}：${main.name}`,
@@ -193,9 +193,13 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
   const gapPct = Math.max(0, Math.min(500, Math.round((slot / bw - 1) * 100)));
   const refConst = ref ? constantValue(ref.values) : null;
   if (refConst != null) {
-    // Constant reference (e.g. monthly target): a dashed line across the whole plot, drawn beneath the chart.
+    // Constant reference (e.g. monthly target): a dashed line across the whole plot, drawn beneath the
+    // chart and broken where it would cross a value label, so numbers stay readable.
     const yy = yOf(refConst);
-    slide.addShape(pptx.ShapeType.line, { x: IN(b.x + PLOT.left), y: IN(yy), w: IN(plotW), h: 0, line: { color: C(theme.ink), width: 1.5, dashType: "dash", transparency: 35 } });
+    const bars = vals.map((v, i) => ({ cx: b.x + PLOT.left + slot * (i + 0.5), top: yOf(v), text: fmtValue(main.values[i], main.percent) }));
+    for (const [a, z] of refLineSegments(b.x + PLOT.left, b.x + PLOT.left + plotW, yy, bars)) {
+      slide.addShape(pptx.ShapeType.line, { x: IN(a), y: IN(yy), w: IN(z - a), h: 0, line: { color: C(theme.ink), width: 1.5, dashType: "dash", transparency: 35 } });
+    }
   }
   const barOpts: PptxGenJS.IChartOpts = {
     barDir: "col",

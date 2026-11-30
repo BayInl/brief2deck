@@ -4,7 +4,7 @@ import type { CSSProperties, JSX } from "preact";
 import { CANVAS_H, CANVAS_W, type Box, type Para, type TextBox } from "./boxes";
 import { textCss } from "./measure-dom";
 import { CSS_FONTS, type Theme } from "./theme";
-import { barWidth, chartSeries, constantValue, fmtCell, fmtValue, niceAxis, PLOT } from "./chart";
+import { barWidth, chartSeries, constantValue, fmtCell, fmtValue, LABEL_PX, niceAxis, PLOT, refLineSegments } from "./chart";
 import { extractNumbers } from "../material/numbers";
 import { GAP_MARK } from "../deck/types";
 import type { SlideVerification } from "../deck/verify";
@@ -154,15 +154,14 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
   const slot = pw / Math.max(1, cats.length);
   const bw = barWidth(pw, cats.length);
   const refConst = ref ? constantValue(ref.values) : null;
-  // Value labels sit above bars; if one would sit on the reference line, lift it above the line.
-  const labelY = (v: number) => {
-    const base = y(v) - 12;
-    if (refConst == null) return base;
-    const ly = y(refConst);
-    return base > ly - 4 && base - 20 < ly + 4 ? ly - 10 : base;
-  };
-  const halo = { paintOrder: "stroke", stroke: theme.id === "biz" ? theme.band : "#F1EADA", strokeWidth: 6, strokeLinejoin: "round" } as const;
   const cx = (i: number) => left + slot * i + slot / 2;
+  const labelY = (v: number) => y(v) - 8;
+  const segs =
+    refConst != null && b.type === "bar"
+      ? refLineSegments(left, W - right, y(refConst), vals.map((v, i) => ({ cx: cx(i), top: y(v), text: fmtValue(main.values[i], main.percent) })))
+      : refConst != null
+        ? [[left, W - right] as [number, number]]
+        : [];
   const hl = b.highlight ? cats.indexOf(b.highlight) : -1;
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow: "visible", fontFamily: CSS_FONTS.sans }}>
@@ -189,13 +188,15 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
           ))}
         </g>
       )}
-      {ref && refConst != null && <line x1={left} x2={W - right} y1={y(refConst)} y2={y(refConst)} stroke={theme.ink} stroke-width={2} stroke-dasharray="8 7" opacity={0.6} />}
+      {segs.map(([a, z], k) => (
+        <line key={`r${k}`} x1={a} x2={z} y1={y(refConst ?? 0)} y2={y(refConst ?? 0)} stroke={theme.ink} stroke-width={2} stroke-dasharray="8 7" opacity={0.6} />
+      ))}
       {ref && refConst == null && (
         <polyline points={ref.values.map((v, i) => `${cx(i)},${y(v ?? 0)}`).join(" ")} fill="none" stroke={theme.ink} stroke-width={2} stroke-dasharray="8 7" opacity={0.6} />
       )}
       {b.type === "bar" &&
         vals.map((v, i) => (
-          <text key={i} x={cx(i)} y={labelY(v)} text-anchor="middle" font-size={22} font-weight={700} fill={theme.ink} style={{ fontFamily: font, ...halo }}>
+          <text key={i} x={cx(i)} y={labelY(v)} text-anchor="middle" font-size={LABEL_PX} font-weight={700} fill={theme.ink} style={{ fontFamily: font }}>
             {fmtValue(main.values[i], main.percent)}
           </text>
         ))}

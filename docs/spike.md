@@ -95,3 +95,8 @@
 - [ ] 导出时给表格单元格设置 `lang: "zh-CN"`
 - [ ] `connect-src` 收紧为显式 R2 源（可选）
 - [ ] 第 4 天：share 快照（#5）
+
+## 完整文本模型清单（2026-11-30，llm.catalog，CU / 百万 token）
+
+共 28 个，**没有 DeepSeek**。可选的国产 / 低价模型：qwen3.8-flash（129 / 405）、xiaomi/mimo-v2.5（121 / 241，上游已下线）、minimax-m3（259 / 1034）、minimax-m2.7（259 / 1034）、kimi-k2.5（388 / 1897）、kimi-k2.6（578 / 2922）、qwen3.6-flash（891 / 856）、qwen3.7-plus（1069 / 1426）、qwen3.8-max（1784 / 5345）、qwen3.7-max（2224 / 6681）、mimo-v2.5-pro（375 / 750）。
+海外：gpt-5.6-luna（345 / 1034）、gpt-5-mini（216 / 1724）、gpt-5.1（1078 / 8621）、gpt-5.3-chat（1509 / 12069）、claude-sonnet-5（1724 / 8621）、claude-sonnet-4.5（默认之一，2586 / 12931）、claude-opus-4.5/5（4310 / 21552）、claude-fable-5.1（8621 / 43103）；Gemini 系列（3-flash-preview 为默认之一、3.5/3.8-flash、2.5-pro 等）单价未公开。

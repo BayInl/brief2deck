@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>主题样张 · 汇报成稿</title>
+<link rel="stylesheet" href="assets/app.css" />
+<link rel="stylesheet" href="assets/slides.css" />
+<style>
+  body { overflow: auto; }
+  .page { padding: 34px 40px 60px; max-width: 1280px; margin: 0 auto; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 26px; }
+  .head h1 { margin: 0; font: 700 30px/1.2 var(--f-serif); letter-spacing: .02em; }
+  .head p { margin: 6px 0 0; color: var(--ink-3); }
+  .theme { margin-top: 30px; }
+  .theme-h { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+  .theme-h h2 { margin: 0; font: 700 21px var(--f-serif); }
+  .theme-h .sw { display: flex; gap: 4px; }
+  .theme-h .sw i { width: 14px; height: 14px; border-radius: 3px; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .cell figcaption { margin-top: 8px; font-size: 12.5px; color: var(--ink-3); display: flex; justify-content: space-between; }
+  .frame { box-shadow: var(--sh-slide); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>幻灯片主题样张</h1>
+      <p>同一份 deck 数据，两套主题。六种语义版式：封面 · 要点 · 图表 · 数据卡 · 对比 · 表格。数字全部取自示例材料。</p>
+    </div>
+    <span class="tag muted">1280 × 720 · 原生 PPTX 同坐标导出</span>
+  </div>
+
+  <section class="theme">
+    <div class="theme-h"><h2>商务蓝</h2><div class="sw"><i style="background:#0f2547"></i><i style="background:#1f5fd1"></i><i style="background:#7fa7ea"></i><i style="background:#f2f6fc"></i></div><span class="muted">干净、克制，适合周报 / 经营汇报</span></div>
+    <div class="grid">
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="cover" data-theme="biz"></div><figcaption><span>封面 cover</span><span>01</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="bullets" data-theme="biz"></div><figcaption><span>要点 bullets</span><span>02</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="chart" data-theme="biz"></div><figcaption><span>图表 chart · 数据来自 T1</span><span>03</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="stats" data-theme="biz"></div><figcaption><span>数据卡 stats</span><span>04</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="compare" data-theme="biz"></div><figcaption><span>对比 comparison</span><span>05</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="table" data-theme="biz"></div><figcaption><span>表格 table · 数据来自 T2</span><span>06</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="theme">
+    <div class="theme-h"><h2>墨韵</h2><div class="sw"><i style="background:#f5efe3"></i><i style="background:#1e1a15"></i><i style="background:#b8402a"></i><i style="background:#c99b55"></i></div><span class="muted">纸感、宋体、朱印，适合述职 / 提案 / 课堂</span></div>
+    <div class="grid">
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="cover" data-theme="ink"></div><figcaption><span>封面 cover</span><span>01</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="bullets" data-theme="ink"></div><figcaption><span>要点 bullets</span><span>02</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="chart" data-theme="ink"></div><figcaption><span>图表 chart</span><span>03</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="stats" data-theme="ink"></div><figcaption><span>数据卡 stats</span><span>04</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="compare" data-theme="ink"></div><figcaption><span>对比 comparison</span><span>05</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="table" data-theme="ink"></div><figcaption><span>表格 table</span><span>06</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="theme">
+    <div class="theme-h"><h2>校对视图</h2><span class="muted">编辑器内专用，不会导出：<span class="badge v">✓ 原文</span> <span class="badge d">≈ 推算</span> <span class="badge u">? 查无出处 / 待补充</span>，红色角标为来源切片</span></div>
+    <div class="grid">
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="bullets" data-theme="biz" data-proof></div><figcaption><span>要点 · 校对视图</span><span>02</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="stats" data-theme="ink" data-proof></div><figcaption><span>数据卡 · 校对视图</span><span>04</span></figcaption></figure>
+      <figure class="cell" style="margin:0"><div class="frame" data-slide="chart" data-theme="biz" data-proof></div><figcaption><span>图表 · 校对视图</span><span>03</span></figcaption></figure>
+    </div>
+  </section>
+</div>
+<script src="assets/slides.js"></script>
+</body>
+</html>

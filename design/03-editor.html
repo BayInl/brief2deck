@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>③ 成稿 · 汇报成稿</title>
+<link rel="stylesheet" href="assets/app.css" />
+<link rel="stylesheet" href="assets/slides.css" />
+<style>
+  .topbar::after { /* streaming progress */
+    content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: 62.5%;
+    background: linear-gradient(90deg, var(--seal), #e0694f); box-shadow: 0 0 10px rgba(194, 59, 34, 0.5);
+  }
+  .gen { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; color: var(--ink-2); }
+  .gen .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 0 rgba(194, 59, 34, 0.5); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(194, 59, 34, 0); } 100% { box-shadow: 0 0 0 0 rgba(194, 59, 34, 0); } }
+  .gen b { font: 600 13px var(--f-latin); color: var(--ink); }
+
+  .editor { display: grid; grid-template-columns: 212px minmax(0, 1fr) 312px; min-height: 0; }
+
+  /* 缩略图栏 */
+  .rail { border-right: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr; min-height: 0; background: color-mix(in srgb, var(--paper) 70%, var(--paper-deep)); }
+  .rail-h { padding: 12px 14px 8px; display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--ink-3); }
+  .rail-h b { font: 700 13px var(--f-serif); color: var(--ink); }
+  .thumbs { padding: 2px 14px 16px; display: grid; gap: 12px; align-content: start; }
+  .th { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; }
+  .th .k { font: 600 11px/1 var(--f-latin); color: var(--ink-3); padding-top: 4px; text-align: right; }
+  .th .frame { box-shadow: 0 1px 2px rgba(29, 26, 22, 0.12); outline: 1px solid rgba(29, 26, 22, 0.08); }
+  .th.sel .frame { outline: 2px solid var(--seal); outline-offset: 2px; }
+  .th.sel .k { color: var(--seal); }
+  .th .warn { position: absolute; }
+  .ghost-slide { aspect-ratio: 16 / 9; border-radius: 4px; border: 1px dashed var(--rule-2); background: rgba(255, 253, 248, 0.5); padding: 8px 9px; display: flex; flex-direction: column; justify-content: space-between; }
+  .ghost-slide .gt { font: 600 10.5px/1.35 var(--f-serif); color: var(--ink-3); }
+  .ghost-slide .gs { font-size: 10px; color: var(--ink-4); }
+  .writing { aspect-ratio: 16 / 9; border-radius: 4px; background: #fff; outline: 1.5px solid rgba(194, 59, 34, 0.45); padding: 8px 9px; position: relative; overflow: hidden; }
+  .writing::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(194, 59, 34, 0.07) 50%, transparent 70%); background-size: 200% 100%; animation: sweep 1.6s linear infinite; }
+  @keyframes sweep { from { background-position: 120% 0; } to { background-position: -80% 0; } }
+  .writing .wl { height: 5px; border-radius: 3px; background: #e9eef6; margin-bottom: 5px; }
+  .writing .wt { font: 700 9.5px/1.35 var(--f-sans); color: #14233c; margin-bottom: 6px; }
+  .writing .stream { position: absolute; left: 9px; right: 9px; bottom: 7px; font: 500 9.5px/1.3 var(--f-mono); color: var(--seal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 舞台 */
+  .stage-wrap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding: 12px 26px 16px;
+    background-image: radial-gradient(rgba(29, 26, 22, 0.07) 1px, transparent 1px); background-size: 18px 18px; }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .stage-bar .where { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 10px; }
+  .stage-bar .where b { font: 700 15px var(--f-serif); color: var(--ink); }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); padding: 4px 10px 4px 6px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--sheet); }
+  .toggle .sw { width: 28px; height: 16px; border-radius: 8px; background: var(--jade); position: relative; }
+  .toggle .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .legend-mini { display: flex; gap: 6px; }
+  .stage { display: grid; place-items: center; min-height: 0; }
+  .stage .frame { width: 100%; max-width: 760px; box-shadow: var(--sh-slide); border-radius: 6px; }
+  .notes { margin-top: 14px; padding: 10px 14px 10px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; max-width: 760px; width: 100%; justify-self: center; }
+  .notes .label { padding-top: 2px; white-space: nowrap; }
+  .notes p { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--ink-2); }
+  .notes .cnt { font: 500 11.5px var(--f-latin); color: var(--ink-3); white-space: nowrap; padding-top: 3px; }
+
+  /* 属性面板 */
+  .props { border-left: 1px solid var(--rule); background: var(--sheet); display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .props-body { padding: 14px 16px; display: grid; gap: 18px; align-content: start; }
+  .sect h4 { margin: 0 0 9px; display: flex; justify-content: space-between; align-items: baseline; font: 700 13.5px var(--f-serif); }
+  .sect h4 span { font: 500 11.5px var(--f-sans); color: var(--ink-3); }
+  .layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .lt { height: 54px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; display: grid; place-items: center; align-content: center; gap: 3px; font-size: 11.5px; color: var(--ink-2); }
+  .lt svg { width: 20px; height: 20px; color: var(--ink-3); }
+  .lt.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); font-weight: 600; }
+  .lt.on svg { color: var(--seal); }
+  .bind { border: 1px solid var(--rule); border-radius: 9px; overflow: hidden; }
+  .bind-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--jade-wash); font-size: 12.5px; color: var(--jade); }
+  .bind-h b { font-weight: 700; }
+  .bind table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .bind td, .bind th { padding: 5px 10px; text-align: left; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+  .bind th { color: var(--ink-3); font-weight: 600; font-size: 11.5px; background: #fdfbf6; }
+  .bind td.num, .bind th.num { text-align: right; }
+  .bind .on { background: rgba(46, 107, 87, 0.06); }
+  .bind-f { display: flex; justify-content: space-between; padding: 7px 10px; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--ink-3); }
+  .checks { display: grid; gap: 6px; }
+  .ck { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 6px 8px; border-radius: 7px; background: #fdfbf6; border: 1px solid var(--rule); }
+  .ck .n { font: 700 13px var(--f-latin); }
+  .ck .why { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rewrite { display: grid; gap: 8px; }
+  .rewrite textarea { height: 58px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule-2); background: #fff; resize: none; font-size: 13px; line-height: 1.5; }
+  .quick { display: flex; flex-wrap: wrap; gap: 5px; }
+  .quick span { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--rule-2); color: var(--ink-2); background: #fff; }
+  .props-foot { padding: 12px 16px 14px; border-top: 1px solid var(--rule); display: grid; gap: 8px; background: linear-gradient(to bottom, var(--sheet), #fbf7ef); }
+  .snap { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink-3); }
+  .snap a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dashed var(--ink-4); }
+  .dl[disabled] { opacity: 0.55; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-cover" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11h7M7 14h4"/></symbol>
+  <symbol id="i-bullets" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5" cy="7" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="5" cy="17" r="1.3"/><path d="M9 7h11M9 12h11M9 17h7"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="7"/><rect x="11" y="7" width="3" height="11"/><rect x="16" y="13" width="3" height="5"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="10" y="6" width="5" height="12" rx="1"/><rect x="17" y="6" width="4" height="12" rx="1"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10h18M3 14.5h18M9 5v14"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+</svg>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="seal">汇</div><div class="wordmark"><b>汇报成稿</b><span>Brief2Deck</span></div></div>
+    <nav class="steps" aria-label="步骤">
+      <div class="step done"><i>✓</i>材料</div><span class="dash"></span>
+      <div class="step done"><i>✓</i>故事线</div><span class="dash"></span>
+      <div class="step on"><i>叁</i>成稿</div>
+    </nav>
+    <div class="top-right">
+      <div class="gen" aria-live="polite"><span class="pulse"></span>成稿中 <b>5/8</b><button class="btn ghost sm">停止</button></div>
+      <div class="meter"><span class="coin"></span><span class="lbl">余额</span> <b>997.8</b> CU<span class="sep"></span><span class="lbl">本份</span> <b class="spent">2.04</b></div>
+      <button class="btn ink dl" disabled title="成稿完成后可下载"><svg class="icon"><use href="#i-dl"/></svg>下载 PPTX</button>
+    </div>
+  </header>
+
+  <main class="editor">
+    <aside class="rail">
+      <div class="rail-h"><b>华东区 Q3 销售复盘</b><span>8 页</span></div>
+      <div class="thumbs scroll">
+        <div class="th"><span class="k">1</span><div class="frame" data-slide="cover" data-theme="biz"></div></div>
+        <div class="th"><span class="k">2</span><div class="frame" data-slide="bullets" data-theme="biz"></div></div>
+        <div class="th sel"><span class="k">3</span><div class="frame" data-slide="chart" data-theme="biz"></div></div>
+        <div class="th"><span class="k">4</span><div class="frame" data-slide="stats" data-theme="biz"></div></div>
+        <div class="th"><span class="k">5</span><div class="frame" data-slide="compare" data-theme="biz"></div></div>
+        <div class="th"><span class="k">6</span><div class="writing"><div class="wt">重点城市：上海超额，南京缺口最大</div><div class="wl" style="width:90%"></div><div class="wl" style="width:76%"></div><div class="wl" style="width:84%"></div><div class="stream">"rows":"T2","highlight":"上海"▍</div></div></div>
+        <div class="th"><span class="k">7</span><div class="ghost-slide"><div class="gt">Q4 两件事：库存降到 1.2 个月，南京补招 2 人</div><div class="gs">等待中 · 要点</div></div></div>
+        <div class="th"><span class="k">8</span><div class="ghost-slide"><div class="gt">谢谢 · Q&amp;A</div><div class="gs">等待中 · 结尾</div></div></div>
+      </div>
+    </aside>
+
+    <section class="stage-wrap">
+      <div class="stage-bar">
+        <div class="where"><b>第 3 页</b><span class="muted">图表 · 数据来自 T1</span></div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div class="legend-mini"><span class="badge v">✓ 原文 6</span><span class="badge d">≈ 推算 1</span><span class="badge u">? 0</span></div>
+          <span class="toggle"><span class="sw"></span>校对视图</span>
+        </div>
+      </div>
+      <div class="stage"><div class="frame" data-slide="chart" data-theme="biz" data-proof></div></div>
+      <div class="notes">
+        <span class="label">讲稿备注</span>
+        <p>三个月营收都超过一千万，但走势是逐月往下的。9 月是 1,080 万，比月目标低了约 6%，主要原因放在第 5 页渠道部分展开。</p>
+        <span class="cnt">68 / 80 字</span>
+      </div>
+    </section>
+
+    <aside class="props">
+      <div class="props-body scroll">
+        <div class="sect">
+          <h4>版式 <span>切换不花额度</span></h4>
+          <div class="layouts">
+            <div class="lt"><svg><use href="#i-cover"/></svg>封面</div>
+            <div class="lt"><svg><use href="#i-bullets"/></svg>要点</div>
+            <div class="lt on"><svg><use href="#i-chart"/></svg>图表</div>
+            <div class="lt"><svg><use href="#i-stats"/></svg>数据卡</div>
+            <div class="lt"><svg><use href="#i-compare"/></svg>对比</div>
+            <div class="lt"><svg><use href="#i-table"/></svg>表格</div>
+          </div>
+        </div>
+        <div class="sect">
+          <h4>图表数据 <span>柱状图</span></h4>
+          <div class="bind">
+            <div class="bind-h"><span class="dot"></span><b>T1 月度营收表</b>· 由程序读取，不经过模型</div>
+            <table>
+              <tr><th>月份</th><th class="num">营收（万）</th><th class="num">月目标</th></tr>
+              <tr class="on"><td>7月</td><td class="num">1,200</td><td class="num">1,150</td></tr>
+              <tr class="on"><td>8月</td><td class="num">1,170</td><td class="num">1,150</td></tr>
+              <tr class="on"><td>9月</td><td class="num">1,080</td><td class="num">1,150</td></tr>
+            </table>
+            <div class="bind-f"><span>类别：月份 · 数值：营收（万）</span><a href="#" style="color:var(--ink-2)">更换列</a></div>
+          </div>
+        </div>
+        <div class="sect">
+          <h4>数字校对 <span>本页 4 个数字</span></h4>
+          <div class="checks">
+            <div class="ck"><span class="badge v">✓</span><span><span class="n">1,200 · 1,170 · 1,080</span></span><span class="tag t">T1</span></div>
+            <div class="ck"><span class="badge d">≈</span><span><span class="n">−6.1%</span> <span class="why">(1,080−1,150) ÷ 1,150</span></span><span class="tag t">T1</span></div>
+          </div>
+        </div>
+        <div class="sect">
+          <h4>AI 重写本页 <span>只改这一页</span></h4>
+          <div class="rewrite">
+            <textarea placeholder="例如：换成同比视角，强调 9 月原因">标题更直接一点，点出 9 月原因是渠道库存</textarea>
+            <div class="quick"><span>更简洁</span><span>换成对比</span><span>强调结论</span><span>口语化讲稿</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="props-foot">
+        <button class="btn stamp" style="width:100%"><svg class="icon"><use href="#i-spark"/></svg>重写本页<span class="cost">≈ 0.2 CU</span></button>
+        <div class="snap"><span>改坏了也没关系</span><a href="#">回退到上一版（2 个快照）</a></div>
+      </div>
+    </aside>
+  </main>
+</div>
+<script src="assets/slides.js"></script>
+</body>
+</html>

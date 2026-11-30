@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>① 材料 · 汇报成稿</title>
+<link rel="stylesheet" href="assets/app.css" />
+<link rel="stylesheet" href="assets/slides.css" />
+<style>
+  .brief { display: grid; grid-template-columns: 1fr 372px; gap: 22px; padding: 22px 22px 22px 26px; min-height: 0; }
+  .desk { display: grid; grid-template-rows: auto 1fr; gap: 14px; min-height: 0; }
+  .desk-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .desk-h > div:first-child { min-width: 0; }
+  .desk-h h1 { margin: 0; font: 700 28px/1.15 var(--f-serif); letter-spacing: 0.03em; }
+  .desk-h p { margin: 6px 0 0; color: var(--ink-3); font-size: 13.5px; }
+  .desk-h p b { color: var(--seal); font-weight: 600; }
+  .desk-actions { display: flex; gap: 8px; flex: none; }
+  .desk-actions .btn { white-space: nowrap; }
+
+  /* 稿纸 */
+  .paper {
+    position: relative; min-height: 0; display: grid; grid-template-rows: 1fr auto;
+    background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--sh-2); overflow: hidden;
+  }
+  .paper::before { /* left vermilion margin rule */
+    content: ""; position: absolute; top: 0; bottom: 0; left: 62px; width: 1px; background: rgba(194, 59, 34, 0.35); box-shadow: 3px 0 0 rgba(194, 59, 34, 0.12); z-index: 1;
+  }
+  .lines {
+    padding: 14px 22px 10px 80px; overflow: auto; font-size: 14.5px; line-height: 30px; color: var(--ink);
+    background-image: linear-gradient(to bottom, transparent 29px, #ece4d4 29px);
+    background-size: 100% 30px; background-attachment: local; background-position: 0 14px;
+  }
+  .lines p { margin: 0; position: relative; }
+  .lines p[data-s]::before {
+    content: attr(data-s); position: absolute; left: -66px; width: 40px; text-align: right;
+    font: 600 11px/30px var(--f-mono); color: var(--seal); opacity: 0.85;
+  }
+  .lines p.h { font-weight: 700; font-family: var(--f-serif); font-size: 15.5px; }
+  .lines .tbl { position: relative; margin: 0 0 0; }
+  .lines .tbl::before { content: "T1"; position: absolute; left: -66px; width: 40px; text-align: right; font: 600 11px/30px var(--f-mono); color: var(--jade); }
+  .lines .tbl.t2::before { content: "T2"; }
+  .lines table { border-collapse: collapse; font: 13.5px/30px var(--f-sans); }
+  .lines td, .lines th { padding: 0 22px 0 0; text-align: left; font-variant-numeric: tabular-nums; }
+  .lines th { color: var(--ink-2); font-weight: 600; }
+  .lines .tbl-tag { position: absolute; right: 0; top: 0; }
+  .caret { display: inline-block; width: 2px; height: 18px; background: var(--seal); vertical-align: -3px; margin-left: 1px; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .parse {
+    display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 80px;
+    border-top: 1px solid var(--rule); background: color-mix(in srgb, var(--sheet) 70%, var(--paper));
+    font-size: 12.5px; color: var(--ink-2); position: relative; z-index: 2;
+  }
+  .parse .stat b { font: 600 13px var(--f-latin); color: var(--ink); }
+  .budget { flex: 1; display: flex; align-items: center; gap: 10px; }
+  .budget .track { flex: 1; max-width: 180px; height: 5px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+  .budget .track i { display: block; height: 100%; width: 42%; background: var(--jade); border-radius: 3px; }
+  .parse .tags { display: flex; gap: 6px; }
+
+  /* 参数栏 */
+  .params { display: grid; grid-template-rows: 1fr auto; min-height: 0; overflow: hidden; }
+  .p-body { padding: 18px 20px 14px; display: grid; gap: 13px; align-content: start; min-height: 0; }
+  .p-foot { padding: 12px 20px 16px; border-top: 1px solid var(--rule); display: grid; gap: 10px; background: linear-gradient(to bottom, var(--sheet), color-mix(in srgb, var(--sheet) 85%, var(--paper))); }
+  .params h2 { margin: 0; font: 700 16px var(--f-serif); display: flex; justify-content: space-between; align-items: baseline; }
+  .params h2 span { font: 500 12px var(--f-sans); color: var(--ink-3); }
+  .row2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  .row2 .seg button { min-width: 34px; }
+  .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .theme-opt { border: 1.5px solid var(--rule); border-radius: 9px; padding: 6px; background: #fff; position: relative; }
+  .theme-opt.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(29, 26, 22, 0.06); }
+  .theme-opt .frame { border-radius: 4px; }
+  .themes .frame { max-height: 74px; }
+  .theme-opt .nm { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-top: 6px; padding: 0 2px; color: var(--ink-2); }
+  .theme-opt.on .nm { color: var(--ink); font-weight: 600; }
+  .check { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 10px; }
+  textarea.input { height: 54px; padding: 8px 12px; resize: none; line-height: 1.5; }
+  .cta { display: grid; gap: 8px; padding-top: 2px; }
+  .cta .btn { width: 100%; }
+  .fine { font-size: 12px; color: var(--ink-3); line-height: 1.5; display: flex; gap: 6px; align-items: flex-start; }
+  .fine svg { margin-top: 2px; }
+  .sample-link { font-size: 13px; color: var(--ink-2); text-decoration: none; display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border: 1px dashed var(--rule-2); border-radius: 8px; }
+  .sample-link b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="seal">汇</div><div class="wordmark"><b>汇报成稿</b><span>Brief2Deck</span></div></div>
+    <nav class="steps" aria-label="步骤">
+      <div class="step on"><i>壹</i>材料</div><span class="dash"></span>
+      <div class="step"><i>贰</i>故事线</div><span class="dash"></span>
+      <div class="step"><i>叁</i>成稿</div>
+    </nav>
+    <div class="top-right">
+      <button class="btn ghost sm"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg>我的稿件 · 3</button>
+      <div class="meter" title="余额来自 llm.catalog（免费查询）"><span class="coin"></span><span class="lbl">余额</span> <b>999.8</b> CU<span class="sep"></span><span class="lbl">本份</span> <b class="spent">0</b></div>
+    </div>
+  </header>
+
+  <main class="brief">
+    <section class="desk rise">
+      <div class="desk-h">
+        <div>
+          <h1>把材料交给我</h1>
+          <p>粘贴周报、复盘笔记或从 Excel 复制的表格。<b>图表和数字只会来自这里</b>，每段都会编号以便追溯。</p>
+        </div>
+        <div class="desk-actions">
+          <button class="btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5"/></svg>填入示例材料</button>
+          <button class="btn ghost">清空</button>
+        </div>
+      </div>
+
+      <div class="paper">
+        <div class="lines scroll" role="textbox" aria-multiline="true" aria-label="材料">
+          <p class="h">【华东区 Q3 销售复盘 · 周会材料】</p>
+          <p data-s="S1">Q3 华东区总营收 3,450 万元，同比增长 18%，完成年度目标的 76%。</p>
+          <p data-s="S2">7–9 月营收分别为 1,200 万、1,170 万、1,080 万，9 月低于月目标 1,150 万。</p>
+          <p data-s="S3">Q3 新签客户 1,286 家，上海、杭州合计占 61%；新客营收 1,450 万。</p>
+          <p data-s="S4">线上直营同比 +31%：小程序复购带动客单价提升，投放 ROI 稳定在 3.2 以上。</p>
+          <p data-s="S5">经销商渠道同比 −4%，9 月渠道库存约 1.8 个月，促销返利占营收 6.5%。</p>
+          <p data-s="S6">南京完成率 81%，为重点城市中最低，主要受两家大客户延期影响。</p>
+          <p data-s="S7">Q4 计划：经销商库存降到 1.2 个月以内；南京补招 2 名大客户经理。</p>
+          <div class="tbl"><table><tr><th>月份</th><th>营收（万）</th><th>月目标（万）</th></tr><tr><td>7月</td><td>1200</td><td>1150</td></tr><tr><td>8月</td><td>1170</td><td>1150</td></tr><tr><td>9月</td><td>1080</td><td>1150</td></tr></table></div>
+          <div class="tbl t2"><table><tr><th>城市</th><th>营收（万）</th><th>完成率</th></tr><tr><td>上海</td><td>1320</td><td>104%</td></tr><tr><td>杭州</td><td>860</td><td>92%</td></tr><tr><td>苏州</td><td>630</td><td>88%</td></tr><tr><td>南京</td><td>640</td><td>81%<span class="caret"></span></td></tr></table></div>
+        </div>
+        <div class="parse">
+          <span class="stat"><b>7</b> 段</span>
+          <span class="stat"><b>2</b> 张表</span>
+          <div class="budget"><span class="track"><i></i></span><span><b class="latin">3.4k</b> / 8k token</span></div>
+          <div class="tags"><span class="tag">S1–S7</span><span class="tag t">T1 月度营收 3×3</span><span class="tag t">T2 重点城市 4×3</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="params card rise">
+     <div class="p-body scroll">
+      <h2>这份汇报 <span>只需 30 秒设置</span></h2>
+      <div class="field"><label class="label">主题（可选）</label><input class="input" value="华东区 Q3 销售复盘" /></div>
+      <div class="field"><label class="label">场景</label>
+        <div class="chips"><span class="chip">周报</span><span class="chip on">复盘</span><span class="chip">述职</span><span class="chip">提案</span><span class="chip">课堂</span><span class="chip">通用</span></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label class="label">受众</label><input class="input" value="销售 VP · 区域总监" /></div>
+        <div class="field"><label class="label">页数</label><div class="seg"><button>6</button><button class="on">8</button><button>10</button><button>12</button></div></div>
+      </div>
+      <div class="field"><label class="label">最想表达的结论（可选）</label><textarea class="input">Q3 达标但 9 月放缓，Q4 要先解决经销商库存。</textarea></div>
+      <div class="field"><label class="label">主题风格</label>
+        <div class="themes">
+          <div class="theme-opt on"><div class="frame" data-slide="cover" data-theme="biz"></div><div class="nm">商务蓝 <span class="check">✓</span></div></div>
+          <div class="theme-opt"><div class="frame" data-slide="cover" data-theme="ink"></div><div class="nm">墨韵</div></div>
+        </div>
+      </div>
+     </div>
+     <div class="p-foot">
+      <div class="cta">
+        <button class="btn stamp lg">生成故事线<span class="cost">≈ 0.5–0.9 CU</span></button>
+        <div class="fine"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>先出故事线给你确认，确认后才生成全文。模型 qwen3.8-flash，调用后显示实际扣费。</div>
+      </div>
+      <a class="sample-link" href="#"><span>没有材料？<b>打开示例稿件</b></span><span class="tag muted">0 CU</span></a>
+     </div>
+    </aside>
+  </main>
+</div>
+<script src="assets/slides.js"></script>
+</body>
+</html>

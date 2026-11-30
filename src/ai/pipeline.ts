@@ -5,7 +5,7 @@ import type { LlmAdapter } from "./llm";
 import { estimateRange } from "./models";
 import { deckPrompt, rewritePrompt, storylinePrompt } from "./prompts";
 import { firstObject, ObjectScanner } from "./scan";
-import { normalizeSlide, normalizeStoryline } from "./normalize";
+import { normalizeSlide, normalizeStoryline, type SlideContext } from "./normalize";
 
 // ── budgets ─────────────────────────────────────────────────────────────────
 export const storylineMaxTokens = (pages: number) => 400 + 120 * pages;
@@ -40,7 +40,7 @@ export class PipelineError extends Error {
 export async function generateStoryline(llm: LlmAdapter, p: BriefParams, m: Material, signal?: AbortSignal): Promise<{ storyline: Storyline; cost: number; model: string }> {
   const pr = storylinePrompt(p, m);
   const r = await llm.complete({ ...pr, maxTokens: storylineMaxTokens(p.pages), purpose: "storyline", signal });
-  const s = normalizeStoryline(firstObject(r.text), m, p.pages, p.topic || "汇报");
+  const s = normalizeStoryline(firstObject(r.text), m, p.pages, p.topic || "汇报", p);
   if (s.items.length < 2) throw new PipelineError("没能生成有效的故事线，请调整材料后重试", "bad_storyline");
   return { storyline: s, cost: r.cost, model: r.model };
 }
@@ -55,6 +55,8 @@ export interface DeckProgress {
 
 export async function generateDeck(llm: LlmAdapter, p: BriefParams, m: Material, s: Storyline, cb: DeckProgress, signal?: AbortSignal): Promise<{ slides: Slide[]; cost: number; model: string; filled: string[] }> {
   const slides: (Slide | undefined)[] = new Array(s.items.length).fill(undefined);
+  // Cover kicker/title from the brief, closing recap fallback and layout variety need deck context (0 CU).
+  const ctx: SlideContext = { params: p, storyline: s, slides };
   let cost = 0;
   let model = "";
   const indexOf = (o: Record<string, unknown>, fallback: number) => {
@@ -71,7 +73,7 @@ export async function generateDeck(llm: LlmAdapter, p: BriefParams, m: Material,
     const sc = new ObjectScanner((o) => {
       const k = indexOf(o, order[next] ?? -1);
       if (k < 0) return;
-      const slide = normalizeSlide(o, s.items[k], m, k);
+      const slide = normalizeSlide(o, s.items[k], m, k, ctx);
       slides[k] = slide;
       cb.onSlide(k, slide);
       while (next < order.length && slides[order[next]]) next++;
@@ -97,7 +99,7 @@ export async function generateDeck(llm: LlmAdapter, p: BriefParams, m: Material,
   missing.forEach((id) => {
     const k = s.items.findIndex((it) => it.id === id);
     const it = s.items[k];
-    const slide = normalizeSlide({ layout: it.layout === "cover" ? "cover" : "bullets", title: it.title, points: [{ head: it.intent || it.title }] }, it, m, k);
+    const slide = normalizeSlide({ layout: it.layout === "cover" ? "cover" : "bullets", title: it.title, points: [{ head: it.intent || it.title }] }, it, m, k, ctx);
     slides[k] = slide;
     cb.onSlide(k, slide);
   });
@@ -111,7 +113,11 @@ export async function rewriteSlide(llm: LlmAdapter, p: BriefParams, m: Material,
   const o = firstObject(r.text);
   if (!o) throw new PipelineError("AI 返回的内容无法解析，本页未改动", "bad_rewrite");
   const item = { id: cur.id, title: cur.title, layout: cur.layout, sources: cur.sources, variant: cur.layout === "cover" ? cur.variant : undefined };
-  return { slide: normalizeSlide(o, item, m, index), cost: r.cost, model: r.model };
+  // Context for the cover kicker/title and closing recap; rewrite keeps the page's layout (no variety conversion).
+  const storyline: Storyline = { title: deck.title, thesis: deck.thesis ?? "", items: deck.slides.map((x) => ({ id: x.id, title: x.title, layout: x.layout, variant: x.layout === "cover" ? x.variant : undefined })), gaps: [] };
+  // The topic is not forced onto a rewritten cover: the user may be asking for a different title.
+  const ctx: SlideContext = { params: { scene: p.scene, org: p.org }, storyline, slides: deck.slides.slice(0, index), rewrite: true };
+  return { slide: normalizeSlide(o, item, m, index, ctx), cost: r.cost, model: r.model };
 }
 
 export function deckFrom(s: Storyline, p: BriefParams, slides: Slide[], id: string): Deck {

@@ -15,16 +15,33 @@ describe("pipeline with mock LLM", () => {
   it("storyline → deck → rewrite end to end", async () => {
     const llm = mockLlm(mockResponder, { tokenDelayMs: 0, chunk: 37 });
     const { storyline } = await generateStoryline(llm, p, m);
-    expect(storyline.items.length).toBe(8);
+    expect(storyline.items.length).toBe(9);
     expect(storyline.items[0].layout).toBe("cover");
-    expect(storyline.items[7].variant).toBe("closing");
+    expect(storyline.items[8].variant).toBe("closing");
     expect(storyline.gaps.length).toBe(2);
 
     const seen: number[] = [];
     const { slides, filled } = await generateDeck(llm, p, m, storyline, { onSlide: (i) => seen.push(i) });
     expect(filled).toEqual([]);
-    expect(seen.sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(seen.sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(slides[2].layout).toBe("chart");
+    // offline demo exercises the 0.2.0 slots
+    const cover = slides[0] as Extract<Slide, { layout: "cover" }>;
+    expect(cover.kicker).toBe("复盘汇报");
+    expect(cover.title).toBe(p.topic);
+    const bullets = slides.filter((x): x is Extract<Slide, { layout: "bullets" }> => x.layout === "bullets");
+    expect(bullets.map((b) => b.style)).toEqual(["list", "cards", "timeline"]);
+    expect(bullets[0].emphasis).toBe(2);
+    const closing = slides[8] as Extract<Slide, { layout: "cover" }>;
+    expect(closing.variant).toBe("closing");
+    expect(closing.points?.length).toBe(3);
+    expect(closing.asks?.length).toBe(2);
+    const chart = slides[2] as Extract<Slide, { layout: "chart" }>;
+    expect(chart.takeaway?.text).toBe("三个月里唯一低于目标的月份");
+    // human-visible text only: DataRefs (chart/table data) legitimately carry T1/T2, sources[] keeps S#/T#
+    const visible = JSON.stringify(slides.map(({ sources, ...rest }) => ({ ...rest, data: undefined, chart: undefined })));
+    expect(visible).not.toMatch(/[ST]\d|故事线|封面页|本页|结尾页|材料/);
+    expect(slides[1].title).not.toMatch(/三个关键结论/);
 
     const deck = deckFrom(storyline, p, slides, "d1");
     const { slide } = await rewriteSlide(llm, p, m, deck, 1, "更简洁");
@@ -48,7 +65,7 @@ describe("pipeline with mock LLM", () => {
     const r = await generateDeck(llm, p, m, s, { onSlide: () => {} });
     expect(calls.map((c) => c.purpose)).toEqual(["deck", "deck-continue"]);
     expect(r.cost).toBe(1);
-    expect(r.slides.map((x) => x.title)).toEqual(["封面", "第二页", "第三页", "第四页"]);
+    expect(r.slides.map((x) => x.title)).toEqual([p.topic, "第二页", "第三页", "第四页"]);
     expect(r.filled).toEqual(["s4"]);
   });
 

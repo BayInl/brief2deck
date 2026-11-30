@@ -25,3 +25,4 @@ time,env,call,hint,model,provider,input_tokens,output_tokens,max_tokens,thinking
 2026-11-30T22:20+08:00,staging draft rev24 (release build),storyline+deck+factcheck (test7 省额度档 topic-only),qwen3.8-flash,qwen3.8-flash,,,,,off,0.95,987.81,release smoke; no debug dock; saved to library
 2026-11-30T23:08+08:00,staging draft rev26 (0.2.0 candidate),storyline+deck+factcheck (test8 述职 材料 省额度),qwen3.8-flash,qwen3.8-flash,,,,,off,1.31,986.5,bill 0.38+0.71+0.22; chart labels exact; closing 总结与请求
 2026-11-30T23:11+08:00,staging draft rev26 (0.2.0 candidate),storyline+deck+factcheck (test9 只填主题 提案 省额度),qwen3.8-flash,qwen3.8-flash,,,,,off,1.2,985.3,no invented numbers (原文0 推算0 无出处0); no [待补充] wall
+2026-12-01T00:38+08:00,staging draft rev28 (0.3.0 candidate),storyline(stream)+deck+factcheck (test10 周报 省额度),qwen3.8-flash,qwen3.8-flash,,,,,off,1.0,984.3,streamed storyline titles shown live (7 titles in ~4s); page ops visible

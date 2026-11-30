@@ -1,0 +1,58 @@
+{
+  "schema": 4,
+  "tags": [
+    "ppt",
+    "slides",
+    "presentation",
+    "report"
+  ],
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html"
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "汇报成稿",
+        "default": true,
+        "single_instance": true,
+        "min_size": {
+          "w": 960,
+          "h": 600
+        },
+        "default_size": {
+          "w": 1280,
+          "h": 800
+        },
+        "max_size": {
+          "w": 2560,
+          "h": 1600
+        },
+        "resizable": true,
+        "summary_template": "汇报成稿：{topic}"
+      },
+      {
+        "name": "debug",
+        "title": "Brief2Deck Spike",
+        "entry": "debug.html",
+        "min_size": {
+          "w": 640,
+          "h": 480
+        },
+        "default_size": {
+          "w": 960,
+          "h": 720
+        }
+      }
+    ],
+    "form_factors": [
+      "desktop"
+    ],
+    "csp_overrides": {
+      "connect-src": [
+        "https:"
+      ]
+    }
+  }
+}

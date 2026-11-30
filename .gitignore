@@ -28,3 +28,6 @@ docs/.parts/
 .idea/
 .vscode/
 *.swp
+
+# Vite build output (uploaded by anna-app, rebuilt from source)
+bundle/

@@ -1,0 +1,30 @@
+# Dependencies & build output
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Secrets / local env (never commit PATs or keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# anna-app local binding (app_id etc. — per-developer, not for forks)
+.anna/
+
+# Local harness recordings & scratch
+recordings/
+*.log
+tmp/
+
+# Temporary doc export chunks
+docs/.parts/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

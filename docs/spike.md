@@ -63,9 +63,35 @@
 1. 不带 hints 时实际路由到哪个模型、`quotaConsumed` 是多少；
 2. 带 `modelPreferences.hints` 时能否路由到指定的便宜模型（文档对"hints 和用户偏好谁优先"有矛盾，用户没设偏好时应该是 hints 生效）。
 
+## 计价校准（rev 4，ego-lite 自动化执行，合计 0.18 CU）
+
+明细见 `docs/cost-log.csv`。
+
+| 调用 | hint | 实际模型 / provider | 用量 | 扣费 | 耗时 |
+|---|---|---|---|---|---|
+| 8a `llm.complete` | 无 | 解析为 `xiaomi/mimo-v2.5` → **`APP_PROVIDER_ERROR` 404：该模型上游已下线** | — | 0 | — |
+| 8b `llm.complete` | `qwen3.8-flash` | `qwen3.8-flash` / qwen-intl | 30 入 / 1 出 | 0.01（最低计费） | 1.1 s |
+| 8c `llm.complete` | `minimax-m3` | `minimax/minimax-m3` / openrouter | 168 入 / 2 出 | 0.0457 | 1.5 s |
+| 9 `llm.stream` | `qwen3.8-flash` | qwen3.8-flash | ~300 出（被 maxTokens 截断） | 0.12 | 首帧 256 ms，总计 4.7 s |
+
+### 结论
+
+1. **默认路由不可用**：不带 `modelPreferences` 时，平台选"默认 provider 中最便宜的模型"，也就是 mimo-v2.5，而它已经在上游下线，所以**每次调用都会失败**。catalog 仍然列出这个模型，说明 catalog 里的"可用"不等于真能调用。
+2. **hints 生效**：用户没有偏好时，`modelPreferences.hints[{name}]` 会按子串匹配路由到指定模型。返回值里的 `model` 字段就是实际使用的模型。
+3. **catalog 单价准确**：stream 300 token × 405.17 CU/百万 ≈ 0.12 CU，与余额差一致，可以直接拿 catalog 价格做调用前预估。最低计费单位 0.01 CU。
+4. **thinking 可以关**：传 `thinking:false` 后 `_meta.thinking.effective.enabled=false`，reason=`requested`。
+5. **stream 帧序列**：`started` → `queued` → `model_token`×N → `complete`（带 usage/_meta）→ `end`。实现时 usage 和 quotaConsumed 要从 `complete` 帧取，`end` 只用来表示结束（spike 代码把 `complete` 覆盖掉了，所以上表 stream 的扣费是用余额差算的）。
+6. **速度**：qwen3.8-flash 约 65–70 token/s，首帧约 0.3 s。8 页成稿约 5k 输出 token，需要 70–80 s，**必须流式逐页渲染**。
+
+### 对方案的修订（待写回 product-plan）
+
+- **模型策略改为 App 主动指定，并配回退链**：默认 `qwen3.8-flash`（便宜、中文好、支持 structured）→ 出现 `APP_PROVIDER_ERROR` 时依次换 `minimax-m3` → `gpt-5.6-luna`（注意子串会同时命中 luna-pro，它的 thinking 关不掉；需要用完整名称或改选其他模型）。UI 上显示实际模型名和扣费。
+- **成本重估**（8 页 deck：故事线约 4k 入 / 1k 出 + 成稿约 5k 入 / 5k 出）：qwen3.8-flash ≈ 9k×0.129 + 6k×0.405 ≈ **3.6 CU**；minimax-m3 ≈ 2.3 + 6.2 ≈ **8.5 CU**。开发期预算按轻量档执行。
+- 质量对比（同一份材料分别用 qwen3.8-flash 和 minimax-m3 各生成一次，约 12 CU）放到提示词完成之后。
+
 ## 待办
 
-- [ ] 计价校准（约 < 1 CU）：默认路由 vs hints 路由，各一次 `llm.complete`（maxTokens 50）+ 一次便宜模型的 `llm.stream`
+- [x] 计价校准：默认路由 vs hints 路由 + stream（合计 0.18 CU）
 - [ ] 导出时给表格单元格设置 `lang: "zh-CN"`
 - [ ] `connect-src` 收紧为显式 R2 源（可选）
 - [ ] 第 4 天：share 快照（#5）

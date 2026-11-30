@@ -1,0 +1,6 @@
+time,env,call,hint,model,provider,input_tokens,output_tokens,max_tokens,thinking,quota_consumed_cu,balance_after_cu,note
+2026-11-30T14:00+08:00,staging draft rev3,spike #0-#7 (connect/catalog/pptx/files/upload/storage/fetch),,,,,,,,0,1000,all 0-CU host APIs
+2026-11-30T14:25+08:00,staging draft rev4,llm.complete 8a,(none),xiaomi/mimo-v2.5 (resolved),openrouter,,,20,off,0,1000,APP_PROVIDER_ERROR 404: model no longer available upstream; default route is broken
+2026-11-30T14:27+08:00,staging draft rev4,llm.complete 8b,qwen3.8-flash,qwen3.8-flash,qwen-intl,30,1,20,off,0.01,999.99,1101 ms
+2026-11-30T14:27+08:00,staging draft rev4,llm.complete 8c,minimax-m3,minimax/minimax-m3,openrouter,168,2,20,off,0.0457,999.94,1508 ms
+2026-11-30T14:27+08:00,staging draft rev4,llm.stream 9,qwen3.8-flash,qwen3.8-flash,qwen-intl,,~300,300,off,0.12,999.82,first frame 256 ms; total 4673 ms; 89 model_token frames; 537 chars

@@ -188,45 +188,11 @@ function App() {
         return { deleted: (l.items ?? []).map((i) => i.path) };
       },
     ],
-    [
-      "8 [CU] llm.complete 校准（maxTokens 50）",
-      async () => {
-        const t0 = performance.now();
-        const r = await call("llm", "complete", {
-          messages: [{ role: "user", content: { type: "text", text: "只回复两个字：收到" } }],
-          maxTokens: 50,
-          thinking: false,
-        });
-        return { ms: Math.round(performance.now() - t0), r };
-      },
-      "这会消耗少量 CU，确定？",
-    ],
-    [
-      "9 [CU] llm.stream 校准（约 600 token，故意截断）",
-      async () => {
-        const anna = getRuntime();
-        const t0 = performance.now();
-        let first = 0;
-        let frames = 0;
-        let text = "";
-        let last: unknown = null;
-        const kinds: Record<string, number> = {};
-        for await (const f of anna.llm.stream({
-          messages: [{ role: "user", content: { type: "text", text: "用中文写一篇关于城市骑行的长文，至少 3000 字，分很多小节。" } }],
-          maxTokens: 600,
-          thinking: false,
-        })) {
-          frames++;
-          kinds[f.event] = (kinds[f.event] ?? 0) + 1;
-          if (!first) first = performance.now() - t0;
-          if (f.event === "model_token") text += f.text ?? "";
-          else last = f;
-        }
-        const total = performance.now() - t0;
-        return { firstFrameMs: Math.round(first), totalMs: Math.round(total), frames, kinds, chars: text.length, terminal: last };
-      },
-      "这会消耗少量 CU（约 600 输出 token），确定？",
-    ],
+    // ---- [CU] pricing calibration. No window.confirm: modals are blocked in the sandbox. ----
+    ["8a [CU] complete · 不指定模型（默认路由）", () => calibrateComplete(undefined)],
+    ["8b [CU] complete · hint qwen3.8-flash", () => calibrateComplete("qwen3.8-flash")],
+    ["8c [CU] complete · hint minimax-m3", () => calibrateComplete("minimax-m3")],
+    ["9 [CU] stream · hint qwen3.8-flash（maxTokens 300，故意截断）", () => calibrateStream("qwen3.8-flash", 300)],
   ];
 
   return (
@@ -255,6 +221,90 @@ function App() {
       ))}
     </div>
   );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function balance(): Promise<number | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cat: any = await call("llm", "catalog", {}).catch(() => null);
+  return cat?.quota?.remainingCU ?? null;
+}
+
+const prefs = (hint?: string) => (hint ? { modelPreferences: { hints: [{ name: hint }] } } : {});
+
+/** One tiny llm.complete; reports the actually-routed model and the CU it cost. */
+async function calibrateComplete(hint?: string) {
+  const before = await balance();
+  const t0 = performance.now();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r: any = await call("llm", "complete", {
+    messages: [{ role: "user", content: { type: "text", text: "只回复两个字：收到" } }],
+    maxTokens: 20,
+    thinking: false,
+    ...prefs(hint),
+  });
+  const ms = Math.round(performance.now() - t0);
+  const after = await balance();
+  return {
+    hint: hint ?? null,
+    model: r?.model,
+    text: r?.content?.text,
+    stopReason: r?.stopReason,
+    usage: r?.usage,
+    quotaConsumed: r?._meta?.quotaConsumed,
+    provider: r?._meta?.provider,
+    maxTokens: r?._meta?.maxTokens,
+    thinking: r?._meta?.thinking ? { effective: r._meta.thinking.effective, reason: r._meta.thinking.reason } : null,
+    ms,
+    balance: { before, after },
+  };
+}
+
+/** One llm.stream truncated at maxTokens; reports frame kinds, speed, terminal frame and cost. */
+async function calibrateStream(hint: string | undefined, maxTokens: number) {
+  const anna = getRuntime();
+  const before = await balance();
+  const t0 = performance.now();
+  let first = 0;
+  let frames = 0;
+  let text = "";
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let terminal: any = null;
+  const kinds: Record<string, number> = {};
+  for await (const f of anna.llm.stream({
+    messages: [{ role: "user", content: { type: "text", text: "用中文写一篇关于城市骑行的长文，至少 3000 字，分很多小节。" } }],
+    maxTokens,
+    thinking: false,
+    ...prefs(hint),
+  })) {
+    frames++;
+    kinds[f.event] = (kinds[f.event] ?? 0) + 1;
+    if (!first) first = performance.now() - t0;
+    if (f.event === "model_token") text += f.text ?? "";
+    else terminal = f;
+  }
+  const totalMs = Math.round(performance.now() - t0);
+  const after = await balance();
+  return {
+    hint: hint ?? null,
+    firstFrameMs: Math.round(first),
+    totalMs,
+    frames,
+    kinds,
+    chars: text.length,
+    head: text.slice(0, 60),
+    terminal: terminal && {
+      event: terminal.event,
+      model: terminal.model,
+      stopReason: terminal.stopReason,
+      usage: terminal.usage,
+      quotaConsumed: terminal._meta?.quotaConsumed,
+      maxTokens: terminal._meta?.maxTokens,
+      thinking: terminal._meta?.thinking ? { effective: terminal._meta.thinking.effective, reason: terminal._meta.thinking.reason } : null,
+      textOmitted: terminal._meta?.textOmitted,
+    },
+    balance: { before, after },
+  };
 }
 
 function safe<T>(fn: () => T): T | string {

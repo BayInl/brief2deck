@@ -1,5 +1,6 @@
 // Screen ①: paste material, set the brief, generate the storyline.
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { StoryPeek } from "../ai/pipeline";
 import type { BriefParams, Material, ThemeId } from "../deck/types";
 import { SCENES } from "../deck/types";
 import { SAMPLE_MATERIAL, sampleDeck } from "../deck/sample";
@@ -26,9 +27,20 @@ export interface BriefProps {
   onMaterial: (t: string) => void;
   onGenerate: () => void;
   onOpenSample: () => void;
+  /** Live view of the storyline being written (titles so far). */
+  peek?: (StoryPeek & { t0: number }) | null;
+  onStop?: () => void;
 }
 
-export function Brief({ brief, materialText, material, busy, error, onBrief, onMaterial, onGenerate, onOpenSample }: BriefProps) {
+export function Brief({ brief, materialText, material, busy, error, onBrief, onMaterial, onGenerate, onOpenSample, peek, onStop }: BriefProps) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!busy || !peek) return;
+    const tick = () => setSecs(Math.max(0, Math.round((Date.now() - peek.t0) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [busy, peek?.t0]);
   const [touched, setTouched] = useState(false);
   const set = <K extends keyof BriefParams>(k: K, v: BriefParams[K]) => onBrief({ ...brief, [k]: v });
   const over = material.tokens > TOKEN_LIMIT;
@@ -71,6 +83,37 @@ export function Brief({ brief, materialText, material, busy, error, onBrief, onM
             value={materialText}
             onInput={(e) => onMaterial((e.target as HTMLTextAreaElement).value)}
           />
+          {busy && peek && (
+            <div class="thinking" aria-live="polite">
+              <div class="tk-h">
+                <span class="pulse" />
+                <b>正在梳理故事线</b>
+                <span class="muted">{secs} 秒</span>
+                {onStop && (
+                  <button class="btn ghost sm" onClick={onStop}>
+                    停止
+                  </button>
+                )}
+              </div>
+              <ol class="tk-steps">
+                <li class="on">读材料，给每段编号</li>
+                <li class={peek.thesis ? "on" : secs > 2 ? "now" : ""}>提炼一句话核心结论</li>
+                <li class={peek.items.length ? (peek.items.length >= brief.pages ? "on" : "now") : ""}>逐页写观点句标题{peek.items.length ? ` · ${peek.items.length} 页` : ""}</li>
+              </ol>
+              {peek.thesis && <p class="tk-thesis">{peek.thesis}</p>}
+              {peek.items.length > 0 && (
+                <ol class="tk-items">
+                  {peek.items.map((t, k) => (
+                    <li key={k} class="rise">
+                      <span>{k + 1}</span>
+                      {t}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p class="tk-fine">写完后你可以逐条改标题、换版式、调顺序；确认之后才生成全文。</p>
+            </div>
+          )}
           <div class="parse">
             <span class="stat">
               <b>{material.paragraphs.length}</b> 段

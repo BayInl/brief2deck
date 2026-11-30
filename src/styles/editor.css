@@ -167,3 +167,14 @@
 .pp-end { aspect-ratio: 16 / 9; border: 1px dashed #3a3630; border-radius: 6px; display: grid; place-items: center; color: #6f695f; font-size: 12.5px; }
 .pp-notes { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .pp-notes p { margin: 0; font-size: 17px; line-height: 1.7; color: #f3eee4; white-space: pre-wrap; }
+
+/* page management on thumbnails */
+.th-wrap { position: relative; min-width: 0; }
+.th-ops { position: absolute; top: 4px; right: 6px; display: none; gap: 2px; padding: 2px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--rule); border-radius: 7px; box-shadow: 0 1px 3px rgba(29, 26, 22, 0.15); z-index: 2; }
+.th-wrap:hover .th-ops, .th-wrap.sel .th-ops, .th-ops:focus-within { display: flex; }
+.th-ops .ib { width: 22px; height: 22px; border: 0; background: transparent; border-radius: 5px; font-size: 12px; line-height: 1; color: var(--ink-2); cursor: pointer; padding: 0; }
+.th-ops .ib:hover:not(:disabled) { background: var(--paper-2, #f1ece2); color: var(--ink); }
+.th-ops .ib:disabled { opacity: 0.3; cursor: default; }
+.th-ops .ib.danger:hover:not(:disabled) { color: var(--seal); }
+.th-add { margin: 2px 3px 0 26px; height: 34px; border: 1px dashed var(--rule-2); border-radius: 8px; background: transparent; color: var(--ink-3); font-size: 12.5px; cursor: pointer; }
+.th-add:hover { color: var(--seal); border-color: var(--seal); }

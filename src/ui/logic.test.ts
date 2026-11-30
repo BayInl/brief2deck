@@ -98,3 +98,24 @@ describe("presentation helpers", () => {
     expect(fmtClock(65_000)).toBe("01:05");
   });
 });
+
+
+import { applyPageOp } from "./logic";
+describe("applyPageOp", () => {
+  const mk = { newId: (() => { let n = 0; return () => `n${++n}`; })(), blank: () => ({ id: "blank" }) };
+  const base = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const ids = (r: { slides: { id: string }[] }) => r.slides.map((x) => x.id).join("");
+  it("moves, duplicates, inserts, removes and restores", () => {
+    expect(ids(applyPageOp(base, { kind: "move", k: 0, dir: 1 }, mk))).toBe("bac");
+    expect(applyPageOp(base, { kind: "move", k: 0, dir: -1 }, mk).slides).toBe(base); // no-op at the edge
+    const d = applyPageOp(base, { kind: "dup", k: 1 }, mk);
+    expect(ids(d)).toBe("abn1c");
+    expect(d.sel).toBe(2);
+    expect(ids(applyPageOp(base, { kind: "insert", k: 2 }, mk))).toBe("abcblank");
+    const r = applyPageOp(base, { kind: "remove", k: 2 }, mk);
+    expect(ids(r)).toBe("ab");
+    expect(r.sel).toBe(1);
+    expect(applyPageOp([{ id: "x" }], { kind: "remove", k: 0 }, mk).slides).toEqual([{ id: "x" }]); // never empty
+    expect(ids(applyPageOp(r.slides, { kind: "restore", k: 2, slide: { id: "c" } as never }, mk))).toBe("abc");
+  });
+});

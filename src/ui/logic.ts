@@ -163,3 +163,36 @@ export const fmtClock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
+
+
+// ── page management (pure) ───────────────────────────────────────────────────
+export type PageOp = { kind: "move"; k: number; dir: -1 | 1 } | { kind: "dup" | "remove" | "insert"; k: number } | { kind: "restore"; k: number; slide: import("../deck/types").Slide };
+
+/** Apply a page operation; returns the same array (unchanged) when the op is a no-op, plus the page to select. */
+export function applyPageOp<S extends { id: string }>(slides: S[], op: PageOp, mk: { newId: () => string; blank: () => S }): { slides: S[]; sel: number } {
+  const sl = [...slides];
+  const k = Math.max(0, Math.min(op.k, sl.length - 1));
+  if (op.kind === "move") {
+    const j = k + op.dir;
+    if (j < 0 || j >= sl.length) return { slides, sel: k };
+    [sl[k], sl[j]] = [sl[j], sl[k]];
+    return { slides: sl, sel: j };
+  }
+  if (op.kind === "dup") {
+    sl.splice(k + 1, 0, { ...structuredClone(sl[k]), id: mk.newId() });
+    return { slides: sl, sel: k + 1 };
+  }
+  if (op.kind === "remove") {
+    if (sl.length <= 1) return { slides, sel: k };
+    sl.splice(k, 1);
+    return { slides: sl, sel: Math.min(k, sl.length - 1) };
+  }
+  if (op.kind === "insert") {
+    sl.splice(k + 1, 0, mk.blank());
+    return { slides: sl, sel: k + 1 };
+  }
+  if (op.kind !== "restore") return { slides, sel: k };
+  const at = Math.max(0, Math.min(op.k, sl.length));
+  sl.splice(at, 0, op.slide as unknown as S);
+  return { slides: sl, sel: at };
+}

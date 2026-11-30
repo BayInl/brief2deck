@@ -19,6 +19,7 @@ import { call } from "../sdk/anna";
 import { safeFilename } from "../delivery/download";
 import { fit169, fixable, LAYOUT_NAME, layoutName, pathLabel, precheck, precheckClean, severityLabel, type PrecheckResult } from "./logic";
 import { Present } from "./Present";
+import type { PageOp } from "./App";
 import { Precheck } from "./Precheck";
 
 const QUICK = ["更简洁", "观点更鲜明", "换成对比", "口语化讲稿"];
@@ -40,6 +41,8 @@ export interface EditorProps {
   onRewrite: (index: number, instruction: string) => Promise<void>;
   onUndo: (index: number) => void;
   onStop: () => void;
+  /** Page management (move / duplicate / delete / insert / restore); returns the page to select. */
+  onPages?: (op: PageOp) => number;
   /** Renders the app top bar with the editor's actions (download / generation status) on the right. */
   renderTopbar: (actions: preact.ComponentChildren) => preact.ComponentChildren;
   /** AI fact-check findings (null = not checked yet). */
@@ -52,7 +55,7 @@ export interface EditorProps {
 }
 
 export function Editor(props: EditorProps) {
-  const { deck, material, brief, ready, generating, partial, sample, error, snapCount, onDeck, onSlide, onRewrite, onUndo, onStop, renderTopbar, issues, checking, onFactcheck, onApplyIssue, onIgnoreIssue } = props;
+  const { deck, material, brief, ready, generating, partial, sample, error, snapCount, onDeck, onSlide, onRewrite, onUndo, onStop, onPages, renderTopbar, issues, checking, onFactcheck, onApplyIssue, onIgnoreIssue } = props;
   const [sel, setSel] = useState(0);
   const [proof, setProof] = useState(true);
   const [tab, setTab] = useState<"edit" | "check">("edit");
@@ -62,7 +65,7 @@ export function Editor(props: EditorProps) {
   const [err, setErr] = useState("");
   const [presenting, setPresenting] = useState(false);
   const [pre, setPre] = useState<PrecheckResult | null>(null);
-  const [toast, setToast] = useState<{ text: string; undo?: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: number; restore?: { k: number; slide: Slide } } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   // The rewrite box is collapsible so it never crushes the fields in a short (≈560 px) window.
@@ -123,10 +126,19 @@ export function Editor(props: EditorProps) {
   useEffect(() => () => (window.clearTimeout(toastTimer.current), window.clearTimeout(flashTimer.current)), []);
   const stageW = fit169(Math.min(stageBox.w, 820), stageBox.h).width;
 
-  const showToast = (text: string, undo?: number) => {
+  const showToast = (text: string, undo?: number, restore?: { k: number; slide: Slide }) => {
     window.clearTimeout(toastTimer.current);
-    setToast({ text, undo });
-    toastTimer.current = window.setTimeout(() => setToast(null), undo != null ? 6000 : 4500);
+    setToast({ text, undo, restore });
+    toastTimer.current = window.setTimeout(() => setToast(null), undo != null || restore ? 7000 : 4500);
+  };
+  const canPages = !!onPages && !generating;
+  const page = (op: PageOp, msg?: string) => {
+    if (!onPages) return;
+    const removed = op.kind === "remove" ? { k: op.k, slide: deck.slides[op.k] } : undefined;
+    const next = onPages(op);
+    setSel(next);
+    if (removed) showToast(`已删除第 ${removed.k + 1} 页`, undefined, removed);
+    else if (msg) showToast(msg);
   };
   /** Select a slide and briefly highlight it (thumbnail + stage). */
   const jump = (k: number) => {
@@ -238,7 +250,8 @@ export function Editor(props: EditorProps) {
           </div>
           <div class="thumbs scroll" ref={thumbsRef}>
             {deck.slides.map((s, k) => (
-              <button class={`th${k === i ? " sel" : ""}${flash === s.id ? " flash" : ""}`} key={s.id} data-k={k} onClick={() => setSel(k)} aria-label={`第 ${k + 1} 页：${s.title}`} aria-current={k === i}>
+              <div class={`th-wrap${k === i ? " sel" : ""}`} key={s.id}>
+              <button class={`th${k === i ? " sel" : ""}${flash === s.id ? " flash" : ""}`} data-k={k} onClick={() => setSel(k)} aria-label={`第 ${k + 1} 页：${s.title}`} aria-current={k === i}>
                 <span class="k">{k + 1}</span>
                 <span class="th-body">
                   {ready[k] !== false ? (
@@ -260,7 +273,21 @@ export function Editor(props: EditorProps) {
                   {issuesOf(s.id).length > 0 && <span class="flag">⚑ {issuesOf(s.id).length} 处待核实</span>}
                 </span>
               </button>
+              {canPages && (
+                <div class="th-ops" role="toolbar" aria-label={`第 ${k + 1} 页操作`}>
+                  <button class="ib" title="上移" aria-label={`第 ${k + 1} 页上移`} disabled={k === 0} onClick={() => page({ kind: "move", k, dir: -1 })}>↑</button>
+                  <button class="ib" title="下移" aria-label={`第 ${k + 1} 页下移`} disabled={k === deck.slides.length - 1} onClick={() => page({ kind: "move", k, dir: 1 })}>↓</button>
+                  <button class="ib" title="复制这一页" aria-label={`复制第 ${k + 1} 页`} onClick={() => page({ kind: "dup", k }, `已复制第 ${k + 1} 页`)}>⧉</button>
+                  <button class="ib danger" title="删除这一页（可撤销）" aria-label={`删除第 ${k + 1} 页`} disabled={deck.slides.length <= 1} onClick={() => page({ kind: "remove", k })}>✕</button>
+                </div>
+              )}
+              </div>
             ))}
+            {canPages && (
+              <button class="th-add" onClick={() => page({ kind: "insert", k: i }, `已在第 ${i + 1} 页后插入新页`)} title="在当前页后插入空白页（不花额度）">
+                ＋ 新增一页
+              </button>
+            )}
           </div>
         </aside>
 
@@ -506,6 +533,18 @@ export function Editor(props: EditorProps) {
       {toast && (
         <div class="toast" role="status" aria-live="polite">
           <span>{toast.text}</span>
+          {toast.restore && onPages && (
+            <button
+              class="link-btn"
+              onClick={() => {
+                const r = toast.restore!;
+                setToast(null);
+                setSel(onPages({ kind: "restore", k: r.k, slide: r.slide }));
+              }}
+            >
+              撤销
+            </button>
+          )}
           {toast.undo != null && snapCount(deck.slides[toast.undo]?.id ?? "") > 0 && (
             <button
               class="link-btn"

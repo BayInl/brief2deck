@@ -37,10 +37,35 @@ export class PipelineError extends Error {
 }
 
 // ── C1: storyline ───────────────────────────────────────────────────────────
-export async function generateStoryline(llm: LlmAdapter, p: BriefParams, m: Material, signal?: AbortSignal): Promise<{ storyline: Storyline; cost: number; model: string }> {
+/** What the user can already see while the storyline streams: the thesis and the page titles written so far. */
+export interface StoryPeek {
+  thesis?: string;
+  items: string[];
+}
+const unq = (x: string) => x.replace(/\\"/g, '"').replace(/\\n/g, " ").replace(/\\\\/g, "\\");
+export function peekStoryline(text: string): StoryPeek {
+  const thesis = /"thesis"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text)?.[1];
+  const at = text.indexOf('"items"');
+  const items = at < 0 ? [] : [...text.slice(at).matchAll(/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => unq(m[1]).trim()).filter(Boolean);
+  return { thesis: thesis ? unq(thesis).trim() : undefined, items };
+}
+
+// Streamed (same cost as a plain call) so the waiting screen can show titles as they are written.
+export async function generateStoryline(llm: LlmAdapter, p: BriefParams, m: Material, signal?: AbortSignal, onPeek?: (peek: StoryPeek) => void): Promise<{ storyline: Storyline; cost: number; model: string }> {
   const pr = storylinePrompt(p, m);
-  const r = await llm.complete({ ...pr, maxTokens: storylineMaxTokens(p.pages), purpose: "storyline", signal });
-  const s = normalizeStoryline(firstObject(r.text), m, p.pages, p.topic || "汇报", p);
+  let acc = "";
+  let shown = "";
+  const r = await llm.stream({ ...pr, maxTokens: storylineMaxTokens(p.pages), purpose: "storyline", signal }, (d) => {
+    acc += d;
+    if (!onPeek) return;
+    const pk = peekStoryline(acc);
+    const key = `${pk.thesis ?? ""}|${pk.items.join("|")}`;
+    if (key !== shown) {
+      shown = key;
+      onPeek(pk);
+    }
+  });
+  const s = normalizeStoryline(firstObject(r.text || acc), m, p.pages, p.topic || "汇报", p);
   if (s.items.length < 2) throw new PipelineError("没能生成有效的故事线，请调整材料后重试", "bad_storyline");
   return { storyline: s, cost: r.cost, model: r.model };
 }

@@ -5,7 +5,7 @@ import type { BriefParams, Deck, Slide, Storyline as Story } from "../deck/types
 import { DEFAULT_BRIEF } from "../deck/types";
 import { parseMaterial } from "../material/parse";
 import { SAMPLE_MATERIAL, sampleDeck } from "../deck/sample";
-import { deckFrom, generateDeck, generateStoryline, rewriteSlide } from "../ai/pipeline";
+import { deckFrom, generateDeck, generateStoryline, rewriteSlide, type StoryPeek } from "../ai/pipeline";
 import { normalizeSlide } from "../ai/normalize";
 import { applyFix, factcheckDeck, type FactIssue } from "../ai/factcheck";
 import { toHostError } from "../sdk/anna";
@@ -18,8 +18,23 @@ import { Brief } from "./Brief";
 import { Storyline } from "./Storyline";
 import { Editor } from "./Editor";
 import { DebugDock } from "./DebugDock";
+import { applyPageOp, type PageOp } from "./logic";
+export type { PageOp };
 
 type Screen = 1 | 2 | 3;
+const newSlideId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+/** A blank, editable page (no numbers, so nothing to verify). */
+const blankSlide = (): Slide => ({
+  id: newSlideId(),
+  layout: "bullets",
+  style: "cards",
+  title: "新的一页：在右侧写下这一页的观点",
+  points: [
+    { head: "要点一", body: "在右侧「文字」里修改" },
+    { head: "要点二", body: "也可以点「AI 重写本页」" },
+  ],
+  notes: "",
+});
 const newId = () => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 function friendly(e: unknown): string {
@@ -50,6 +65,7 @@ export function App() {
   const [verify, setVerify] = useState(true);
   const [issues, setIssues] = useState<FactIssue[] | null>(null);
   const [checking, setChecking] = useState(false);
+  const [peek, setPeek] = useState<(StoryPeek & { t0: number }) | null>(null);
   const abort = useRef<AbortController | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
   /** storyKey() of the last storyline run: same key = regenerate (the bill accumulates), new key = brand-new deck. */
@@ -119,7 +135,9 @@ export function App() {
     lastStoryKey.current = key;
     abort.current = new AbortController();
     try {
-      const r = await generateStoryline(getLlm(), brief, material, abort.current.signal);
+      const t0 = Date.now();
+      setPeek({ items: [], t0 });
+      const r = await generateStoryline(getLlm(), brief, material, abort.current.signal, (pk) => setPeek({ ...pk, t0 }));
       setStory(r.storyline);
       setSample(false);
       setScreen(2);
@@ -127,6 +145,7 @@ export function App() {
       setError(friendly(e));
     } finally {
       setBusy("");
+      setPeek(null);
     }
   }
 
@@ -266,6 +285,18 @@ export function App() {
     if (snap) updateDeck({ ...d, slides: d.slides.map((x) => (x.id === snap.slide.id ? snap.slide : x)), updatedAt: Date.now() });
   }
 
+  // ── page management (0 CU) ────────────────────────────────────────────────
+  /** Move / duplicate / delete / insert / restore a page; returns the index to select afterwards. */
+  function onPages(op: PageOp): number {
+    const d = deckRef.current;
+    if (!d || busy === "deck") return op.k;
+    const { slides: sl, sel } = applyPageOp(d.slides, op, { newId: newSlideId, blank: blankSlide });
+    if (sl === d.slides) return sel;
+    commitDeck({ ...d, slides: sl, updatedAt: Date.now() });
+    setReady(sl.map(() => true));
+    return sel;
+  }
+
   // ── library / sample ───────────────────────────────────────────────────────
   function openSample() {
     if (busy || checking || rewritingRef.current) return;
@@ -337,7 +368,7 @@ export function App() {
       {screen === 1 && (
         <>
           {topbar()}
-          <Brief brief={brief} materialText={materialText} material={material} busy={busy === "story"} error={error} onBrief={setBrief} onMaterial={setMaterialText} onGenerate={makeStoryline} onOpenSample={openSample} />
+          <Brief brief={brief} materialText={materialText} material={material} busy={busy === "story"} error={error} onBrief={setBrief} onMaterial={setMaterialText} onGenerate={makeStoryline} onOpenSample={openSample} peek={peek} onStop={() => abort.current?.abort()} />
         </>
       )}
       {screen === 2 && story && (
@@ -362,6 +393,7 @@ export function App() {
           onRewrite={onRewrite}
           onUndo={onUndo}
           onStop={() => abort.current?.abort()}
+          onPages={onPages}
           issues={issues}
           checking={checking}
           onFactcheck={() => deckRef.current && void runFactcheck(deckRef.current)}

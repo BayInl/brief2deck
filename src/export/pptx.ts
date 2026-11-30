@@ -41,7 +41,9 @@ export async function exportPptx({ deck, built }: ExportInput, Pptx?: typeof Ppt
 
   deck.slides.forEach((s, i) => {
     const slide = pptx.addSlide();
-    slide.background = { color: C(s.layout === "cover" ? theme.coverBg : theme.bg) };
+    // Background comes from the slide's own bg box (dark stats / cover / closing slides differ).
+    const bg = (built[i]?.boxes ?? []).find((b) => b.kind === "rect" && b.role === "bg");
+    slide.background = { color: C(bg && bg.kind === "rect" && bg.fill ? bg.fill : theme.bg) };
     for (const b of built[i]?.boxes ?? []) drawBox(pptx, slide, b, theme);
     if (s.notes) slide.addNotes(s.notes);
   });
@@ -200,7 +202,7 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
     barDir: "col",
     barGrouping: hl >= 0 ? "stacked" : "clustered",
     barGapWidthPct: 90,
-    chartColors: hl >= 0 ? [C(theme.accent3), C(theme.accent)] : [C(theme.accent)],
+    chartColors: hl >= 0 ? [C(theme.muted), C(theme.accent)] : [C(theme.accent)],
     showValue: true,
     dataLabelPosition: hl >= 0 ? "inEnd" : "outEnd",
     dataLabelFormatCode: zeroHidden,
@@ -210,7 +212,7 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
     // charts (see addChartDefinition: `tmpOpt = data || opt`), unlike its typings.
     const multi: PptxGenJS.IChartMulti[] = [
       { type: pptx.ChartType.bar, data: barData, options: barOpts },
-      { type: pptx.ChartType.line, data: [{ name: ref.name, labels, values: ref.values.map((v) => v ?? 0) }], options: { chartColors: [C(theme.mute)], lineSize: 2, lineDash: "dash", lineDataSymbol: "none", showValue: false } },
+      { type: pptx.ChartType.line, data: [{ name: ref.name, labels, values: ref.values.map((v) => v ?? 0) }], options: { chartColors: [C(theme.ink)], lineSize: 2, lineDash: "dash", lineDataSymbol: "none", showValue: false } },
     ];
     slide.addChart(multi, { ...common, ...scale } as unknown as unknown[]);
   } else {
@@ -227,14 +229,14 @@ function drawTable(slide: Slide, b: Extract<Box, { kind: "table" }>, theme: Them
   const bottom = (color: string, pt: number): [PptxGenJS.BorderProps, PptxGenJS.BorderProps, PptxGenJS.BorderProps, PptxGenJS.BorderProps] => [{ type: "none" }, { type: "none" }, { type: "solid", pt, color: C(color) }, { type: "none" }];
   const header: PptxGenJS.TableCell[] = b.data.headers.map((h, k) => ({
     text: h,
-    options: { bold: true, color: C(theme.mute), fontSize: PT(b.fontSize * 0.78 * SAFETY), fontFace: theme.id === "ink" ? "SimSun" : font, align: numeric[k] ? "right" : "left", border: bottom(theme.id === "ink" ? theme.ink : theme.line, theme.id === "ink" ? 1.5 : 0.75), lang: "zh-CN" },
+    options: { bold: true, color: C(b.headInk), fill: { color: C(b.headFill) }, fontSize: PT(b.fontSize * 0.8 * SAFETY), fontFace: theme.id === "ink" ? "SimSun" : font, align: numeric[k] ? "right" : "left", border: [{ type: "none" }, { type: "none" }, { type: "none" }, { type: "none" }], lang: "zh-CN" },
   }));
   const rows: PptxGenJS.TableCell[][] = b.data.cells.map((row, r) => {
     const hl = !!b.highlight && b.data.categories[r] === b.highlight;
-    const fill = theme.id === "biz" && r % 2 === 0 ? { color: "FAFBFE" } : undefined;
+    const fill = hl ? { color: C(b.hlFill) } : undefined;
     return row.map((cell, k) => ({
       text: fmtCell(cell),
-      options: { bold: hl, color: C(hl && k > 0 ? theme.accent : theme.ink), fontSize: size, fontFace: font, align: numeric[k] ? "right" : "left", border: bottom(theme.line, 0.75), fill, lang: "zh-CN" },
+      options: { bold: hl, color: C(hl ? theme.accent : theme.ink), fontSize: size, fontFace: font, align: numeric[k] ? "right" : "left", border: bottom(theme.line, 0.75), fill, lang: "zh-CN" },
     }));
   });
   slide.addTable([header, ...rows], {

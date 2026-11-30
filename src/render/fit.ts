@@ -66,13 +66,6 @@ export interface BuiltSlide {
 /** layout + fit + post-fit adjustments (title accent bar follows the fitted title size). */
 export function buildSlide(slide: Slide, ctx: LayoutCtx, measure: Measurer): BuiltSlide {
   const boxes = layoutSlide(slide, ctx).map((b) => (b.kind === "text" ? fitBox(b, measure) : b));
-  const title = boxes.find((b): b is TextBox => b.kind === "text" && b.role === "title");
-  const bar = boxes.find((b) => b.kind === "rect" && b.role === "title-bar");
-  if (title && bar) {
-    const lh = title.style.size * (title.style.lineHeight ?? 1.25);
-    bar.h = Math.round(title.style.size * 0.95);
-    bar.y = Math.round(title.y + (lh - bar.h) / 2);
-  }
   const overflow = boxes.filter((b): b is TextBox => b.kind === "text" && !!b.overflow).map((b) => b.role);
   return { boxes, overflow };
 }

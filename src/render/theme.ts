@@ -16,6 +16,18 @@ export interface Theme {
   accent2: string;
   accent3: string;
   soft: string;
+  /** Dark panel / dark slides. */
+  dark: string;
+  onDark: string;
+  onDarkMute: string;
+  /** Soft panel fill and faint decorative numeral colour. */
+  band: string;
+  numFaint: string;
+  /** Muted bars in charts. */
+  muted: string;
+  /** Text on accent-coloured panels. */
+  onAccent: string;
+  onAccentMute: string;
   coverBg: string;
   coverInk: string;
   coverSub: string;
@@ -39,6 +51,14 @@ export const THEMES: Record<ThemeId, Theme> = {
     accent2: "#7FA7EA",
     accent3: "#C9D8F4",
     soft: "#F2F6FC",
+    dark: "#0F2547",
+    onDark: "#FFFFFF",
+    onDarkMute: "#8FB2F0",
+    band: "#EEF3FC",
+    numFaint: "#E3EBF8",
+    muted: "#9DB9EE",
+    onAccent: "#FFFFFF",
+    onAccentMute: "#CFE0FF",
     coverBg: "#0F2547",
     coverInk: "#FFFFFF",
     coverSub: "#C9D8F4",
@@ -59,6 +79,14 @@ export const THEMES: Record<ThemeId, Theme> = {
     accent2: "#C99B55",
     accent3: "#8D9A9E",
     soft: "#ECE4D3",
+    dark: "#1E1A15",
+    onDark: "#F5EFE3",
+    onDarkMute: "#C99B55",
+    band: "#ECE4D3",
+    numFaint: "#E8DEC8",
+    muted: "#8D9A9E",
+    onAccent: "#FBEFE2",
+    onAccentMute: "#F2CDBE",
     coverBg: "#F5EFE3",
     coverInk: "#1E1A15",
     coverSub: "#3E372D",

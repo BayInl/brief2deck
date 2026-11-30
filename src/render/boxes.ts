@@ -49,7 +49,7 @@ export type Box =
   | (Rect & { kind: "rect"; role?: string; fill?: string; line?: { color: string; width: number; dash?: boolean }; radius?: number; rotate?: number; ellipse?: boolean; texture?: boolean })
   | (Rect & { kind: "text"; role: string; paras: Para[]; style: TextStyle; fit?: [number, number]; rotate?: number; overflow?: boolean })
   | (Rect & { kind: "chart"; role: "chart"; type: ChartType; data: ResolvedData; line?: string; highlight?: string })
-  | (Rect & { kind: "table"; role: "table"; data: ResolvedData; highlight?: string; fontSize: number; rowH: number })
+  | (Rect & { kind: "table"; role: "table"; data: ResolvedData; highlight?: string; fontSize: number; rowH: number; headFill: string; headInk: string; hlFill: string })
   | (Rect & { kind: "missing"; role: "missing"; message: string });
 
 export type TextBox = Extract<Box, { kind: "text" }>;

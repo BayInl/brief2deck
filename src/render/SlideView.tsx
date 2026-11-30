@@ -171,7 +171,7 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
       {b.type === "bar" &&
         vals.map((v, i) => (
           <g key={i}>
-            <rect x={cx(i) - bw / 2} y={Math.min(y(v), y(0))} width={bw} height={Math.abs(y(0) - y(v))} rx={6} fill={hl < 0 || i === hl ? theme.accent : theme.accent3} />
+            <rect x={cx(i) - bw / 2} y={Math.min(y(v), y(0))} width={bw} height={Math.abs(y(0) - y(v))} rx={6} fill={hl < 0 || i === hl ? theme.accent : theme.muted} />
             <text x={cx(i)} y={y(v) - 12} text-anchor="middle" font-size={22} font-weight={700} fill={theme.ink} style={{ fontFamily: font }}>
               {fmtValue(main.values[i], main.percent)}
             </text>
@@ -254,9 +254,9 @@ function TableView({ b, theme, proof }: { b: Extract<Box, { kind: "table" }>; th
         ))}
       </colgroup>
       <thead>
-        <tr style={{ height: `${b.rowH}px` }}>
+        <tr style={{ height: `${b.rowH}px`, background: b.headFill }}>
           {b.data.headers.map((h, k) => (
-            <th key={k} style={{ textAlign: numeric[k] ? "right" : "left", color: theme.mute, fontSize: `${Math.round(b.fontSize * 0.78)}px`, fontFamily: theme.id === "ink" ? CSS_FONTS.serif : undefined, borderBottom: `${theme.id === "ink" ? 2 : 1}px solid ${theme.id === "ink" ? theme.ink : theme.line}` }}>
+            <th key={k} style={{ textAlign: numeric[k] ? "right" : "left", color: b.headInk, fontSize: `${Math.round(b.fontSize * 0.8)}px`, fontFamily: theme.id === "ink" ? CSS_FONTS.serif : undefined }}>
               {h}
             </th>
           ))}
@@ -266,9 +266,9 @@ function TableView({ b, theme, proof }: { b: Extract<Box, { kind: "table" }>; th
         {b.data.cells.map((row, r) => {
           const hl = b.highlight && b.data.categories[r] === b.highlight;
           return (
-            <tr key={r} style={{ height: `${b.rowH}px`, fontWeight: hl ? 700 : 400, background: theme.id === "biz" && r % 2 === 0 ? "#FAFBFE" : undefined }}>
+            <tr key={r} style={{ height: `${b.rowH}px`, fontWeight: hl ? 700 : 400, background: hl ? b.hlFill : undefined }}>
               {row.map((cell, k) => (
-                <td key={k} style={{ textAlign: numeric[k] ? "right" : "left", borderBottom: `1px solid ${theme.line}`, color: hl && k > 0 ? theme.accent : undefined }}>
+                <td key={k} style={{ textAlign: numeric[k] ? "right" : "left", borderBottom: `1px solid ${theme.line}`, color: hl ? theme.accent : undefined }}>
                   {proof && numeric[k] && cell ? (
                     <span class="num v" title={`${b.data.tableId} · ${b.data.headers[k]}`}>
                       {fmtCell(cell)}

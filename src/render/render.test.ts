@@ -125,3 +125,13 @@ describe("single-line text", () => {
     expect(sp).toContain('wrap="none"');
   });
 });
+
+describe("slide backgrounds", () => {
+  it("exports the dark background of the stats slide", async () => {
+    const deck = sampleDeck(0);
+    const bytes = await exportPptx({ deck, built: buildDeck(deck) }, PptxGenJS);
+    const zip = await JSZip.loadAsync(bytes);
+    const s4 = await zip.file("ppt/slides/slide4.xml")!.async("string");
+    expect(s4).toContain("0F2547");
+  });
+});

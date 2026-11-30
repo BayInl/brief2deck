@@ -90,7 +90,11 @@ describe("exportPptx", () => {
 
     const chartXml = await zip.file(names.find((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n))!)!.async("string");
     expect(chartXml).toContain("1200");
-    expect(chartXml).toContain("<c:lineChart>"); // target line overlay
+    expect(chartXml).toContain("<c:manualLayout>"); // plot area pinned to the preview geometry
+    expect(chartXml).toContain("<c:dPt>"); // per-bar colours (highlight)
+    expect(chartXml).not.toContain("inEnd"); // labels sit above bars (Office default for clustered bars)
+    const s3 = await zip.file("ppt/slides/slide3.xml")!.async("string");
+    expect(s3).toContain('prstDash val="dash"'); // target line spans the plot
     const notes = await zip.file("ppt/notesSlides/notesSlide3.xml")!.async("string");
     expect(notes).toContain("比月目标低约 6%");
   });

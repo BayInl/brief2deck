@@ -5,7 +5,7 @@ import type PptxGenJS from "pptxgenjs";
 import type { Deck } from "../deck/types";
 import type { Box, Para, TextBox } from "../render/boxes";
 import { pptxFont, THEMES, type Theme } from "../render/theme";
-import { chartSeries, fmtCell, niceAxis } from "../render/chart";
+import { barWidth, chartSeries, constantValue, fmtCell, niceAxis, PLOT } from "../render/chart";
 import type { BuiltSlide } from "../render/fit";
 
 const IN = (px: number) => px / 96;
@@ -171,52 +171,51 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
 
   const axis = niceAxis([...vals, ...(ref?.values.map((v) => v ?? 0) ?? [])]);
   const scale = { valAxisMinVal: axis.min, valAxisMaxVal: axis.max, valAxisMajorUnit: axis.step };
+  // Pin the inner plot area to the same insets the SVG preview uses, so overlays line up exactly.
+  const plotW = b.w - PLOT.left - PLOT.right;
+  const plotH = b.h - PLOT.top - PLOT.bottom;
+  const layout = { x: PLOT.left / b.w, y: PLOT.top / b.h, w: plotW / b.w, h: plotH / b.h };
+  const yOf = (v: number) => b.y + PLOT.top + plotH * (1 - (v - axis.min) / (axis.max - axis.min));
 
   if (b.type === "line") {
     slide.addChart(pptx.ChartType.line, [{ name: main.name, labels, values: vals }], {
-      ...common,
-      ...scale,
-      chartColors: [C(theme.accent)],
-      lineSize: 3,
-      lineDataSymbol: "circle",
-      lineDataSymbolSize: 9,
-      showValue: true,
-      dataLabelPosition: "t",
-      dataLabelFormatCode: fmt,
+      ...common, ...scale, layout,
+      chartColors: [C(theme.accent)], lineSize: 3, lineDataSymbol: "circle", lineDataSymbolSize: 9,
+      showValue: true, dataLabelPosition: "t", dataLabelFormatCode: fmt,
     });
     return;
   }
 
-  // Bar: emphasise one category by splitting into two stacked series (muted + highlight);
-  // zero segments get an empty data label via the format code's zero section.
+  // Bar: one series, per-bar colours (muted + highlighted), value labels above the bars.
   const hl = b.highlight ? labels.indexOf(b.highlight) : -1;
-  const zeroHidden = main.percent ? '0"%";-0"%";' : "#,##0;-#,##0;";
-  const barData =
-    hl >= 0
-      ? [
-          { name: main.name, labels, values: vals.map((v, i) => (i === hl ? 0 : v)) },
-          { name: `${main.name}（重点）`, labels, values: vals.map((v, i) => (i === hl ? v : 0)) },
-        ]
-      : [{ name: main.name, labels, values: vals }];
+  const bw = barWidth(plotW, labels.length);
+  const slot = plotW / Math.max(1, labels.length);
+  const gapPct = Math.max(0, Math.min(500, Math.round((slot / bw - 1) * 100)));
+  const refConst = ref ? constantValue(ref.values) : null;
+  if (refConst != null) {
+    // Constant reference (e.g. monthly target): a dashed line across the whole plot, drawn beneath the chart.
+    const yy = yOf(refConst);
+    slide.addShape(pptx.ShapeType.line, { x: IN(b.x + PLOT.left), y: IN(yy), w: IN(plotW), h: 0, line: { color: C(theme.ink), width: 1.5, dashType: "dash", transparency: 35 } });
+  }
   const barOpts: PptxGenJS.IChartOpts = {
     barDir: "col",
-    barGrouping: hl >= 0 ? "stacked" : "clustered",
-    barGapWidthPct: 90,
-    chartColors: hl >= 0 ? [C(theme.muted), C(theme.accent)] : [C(theme.accent)],
+    barGrouping: "clustered",
+    barGapWidthPct: gapPct,
+    chartColors: hl >= 0 ? labels.map((_, i) => C(i === hl ? theme.accent : theme.muted)) : [C(theme.accent)],
     showValue: true,
-    dataLabelPosition: hl >= 0 ? "inEnd" : "outEnd",
-    dataLabelFormatCode: zeroHidden,
+    // pptxgenjs drops "outEnd" for clustered bars (inverted check); omitting it gives Office's default: outside end.
+    dataLabelFormatCode: fmt,
   };
-  if (ref) {
-    // Combo chart: pptxgenjs takes the options object as the 2nd argument for multi-type
-    // charts (see addChartDefinition: `tmpOpt = data || opt`), unlike its typings.
+  const barData = [{ name: main.name, labels, values: vals }];
+  if (ref && refConst == null) {
+    // Varying reference: keep it as a native line series (pptxgenjs takes options as the 2nd arg for combos).
     const multi: PptxGenJS.IChartMulti[] = [
       { type: pptx.ChartType.bar, data: barData, options: barOpts },
       { type: pptx.ChartType.line, data: [{ name: ref.name, labels, values: ref.values.map((v) => v ?? 0) }], options: { chartColors: [C(theme.ink)], lineSize: 2, lineDash: "dash", lineDataSymbol: "none", showValue: false } },
     ];
-    slide.addChart(multi, { ...common, ...scale } as unknown as unknown[]);
+    slide.addChart(multi, { ...common, ...scale, layout } as unknown as unknown[]);
   } else {
-    slide.addChart(pptx.ChartType.bar, barData, { ...common, ...scale, ...barOpts });
+    slide.addChart(pptx.ChartType.bar, barData, { ...common, ...scale, layout, ...barOpts });
   }
 }
 

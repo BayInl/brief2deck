@@ -4,7 +4,7 @@ import type { CSSProperties, JSX } from "preact";
 import { CANVAS_H, CANVAS_W, type Box, type Para, type TextBox } from "./boxes";
 import { textCss } from "./measure-dom";
 import { CSS_FONTS, type Theme } from "./theme";
-import { chartSeries, fmtCell, fmtValue, niceAxis } from "./chart";
+import { barWidth, chartSeries, constantValue, fmtCell, fmtValue, niceAxis, PLOT } from "./chart";
 import { extractNumbers } from "../material/numbers";
 import { GAP_MARK } from "../deck/types";
 import type { SlideVerification } from "../deck/verify";
@@ -147,15 +147,21 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
   if (b.type === "pie") return <PieSvg b={b} theme={theme} />;
   const vals = main.values.map((v) => v ?? 0);
   const axis = niceAxis([...vals, ...(ref?.values.map((v) => v ?? 0) ?? [])]);
-  const left = 70;
-  const right = 16;
-  const top = 34;
-  const bottom = 46;
+  const { left, right, top, bottom } = PLOT;
   const ph = H - top - bottom;
   const pw = W - left - right;
   const y = (v: number) => top + ph - ((v - axis.min) / (axis.max - axis.min)) * ph;
   const slot = pw / Math.max(1, cats.length);
-  const bw = Math.min(120, slot * 0.56);
+  const bw = barWidth(pw, cats.length);
+  const refConst = ref ? constantValue(ref.values) : null;
+  // Value labels sit above bars; if one would sit on the reference line, lift it above the line.
+  const labelY = (v: number) => {
+    const base = y(v) - 12;
+    if (refConst == null) return base;
+    const ly = y(refConst);
+    return base > ly - 4 && base - 20 < ly + 4 ? ly - 10 : base;
+  };
+  const halo = { paintOrder: "stroke", stroke: theme.id === "biz" ? theme.band : "#F1EADA", strokeWidth: 6, strokeLinejoin: "round" } as const;
   const cx = (i: number) => left + slot * i + slot / 2;
   const hl = b.highlight ? cats.indexOf(b.highlight) : -1;
   return (
@@ -169,14 +175,7 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
         </g>
       ))}
       {b.type === "bar" &&
-        vals.map((v, i) => (
-          <g key={i}>
-            <rect x={cx(i) - bw / 2} y={Math.min(y(v), y(0))} width={bw} height={Math.abs(y(0) - y(v))} rx={6} fill={hl < 0 || i === hl ? theme.accent : theme.muted} />
-            <text x={cx(i)} y={y(v) - 12} text-anchor="middle" font-size={22} font-weight={700} fill={theme.ink} style={{ fontFamily: font }}>
-              {fmtValue(main.values[i], main.percent)}
-            </text>
-          </g>
-        ))}
+        vals.map((v, i) => <rect key={i} x={cx(i) - bw / 2} y={Math.min(y(v), y(0))} width={bw} height={Math.abs(y(0) - y(v))} rx={6} fill={hl < 0 || i === hl ? theme.accent : theme.muted} />)}
       {b.type === "line" && (
         <g>
           <polyline points={vals.map((v, i) => `${cx(i)},${y(v)}`).join(" ")} fill="none" stroke={theme.accent} stroke-width={4} stroke-linejoin="round" />
@@ -190,16 +189,16 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
           ))}
         </g>
       )}
-      {ref && (
-        <polyline
-          points={ref.values.map((v, i) => `${i === 0 ? left : i === ref.values.length - 1 ? W - right : cx(i)},${y(v ?? 0)}`).join(" ")}
-          fill="none"
-          stroke={theme.ink}
-          stroke-width={2}
-          stroke-dasharray="8 7"
-          opacity={0.55}
-        />
+      {ref && refConst != null && <line x1={left} x2={W - right} y1={y(refConst)} y2={y(refConst)} stroke={theme.ink} stroke-width={2} stroke-dasharray="8 7" opacity={0.6} />}
+      {ref && refConst == null && (
+        <polyline points={ref.values.map((v, i) => `${cx(i)},${y(v ?? 0)}`).join(" ")} fill="none" stroke={theme.ink} stroke-width={2} stroke-dasharray="8 7" opacity={0.6} />
       )}
+      {b.type === "bar" &&
+        vals.map((v, i) => (
+          <text key={i} x={cx(i)} y={labelY(v)} text-anchor="middle" font-size={22} font-weight={700} fill={theme.ink} style={{ fontFamily: font, ...halo }}>
+            {fmtValue(main.values[i], main.percent)}
+          </text>
+        ))}
       {cats.map((c, i) => (
         <text key={i} x={cx(i)} y={H - bottom + 32} text-anchor="middle" font-size={19} fill={theme.mute}>
           {c}

@@ -49,3 +49,15 @@ export function fmtCell(cell: string): string {
   }
   return cell;
 }
+
+/** Plot-area insets (px) shared by the SVG preview and the PPTX manual layout. */
+export const PLOT = { left: 70, right: 16, top: 34, bottom: 46 };
+export function barWidth(plotW: number, n: number): number {
+  const slot = plotW / Math.max(1, n);
+  return Math.min(120, slot * 0.56);
+}
+/** A reference series with one repeated value (e.g. a monthly target) is drawn as a straight line. */
+export function constantValue(values: (number | null)[]): number | null {
+  const v = values.filter((x): x is number => x != null);
+  return v.length && v.every((x) => x === v[0]) ? v[0] : null;
+}

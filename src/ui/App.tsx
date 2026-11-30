@@ -7,6 +7,7 @@ import { parseMaterial } from "../material/parse";
 import { SAMPLE_MATERIAL, sampleDeck } from "../deck/sample";
 import { deckFrom, generateDeck, generateStoryline, rewriteSlide } from "../ai/pipeline";
 import { normalizeSlide } from "../ai/normalize";
+import { applyFix, factcheckDeck, type FactIssue } from "../ai/factcheck";
 import { toHostError } from "../sdk/anna";
 import type { DeckSummary, Snapshot } from "../store/repo";
 import { boot, connected, spent } from "./state";
@@ -46,6 +47,9 @@ export function App() {
   const [library, setLibrary] = useState<DeckSummary[]>([]);
   const [showLib, setShowLib] = useState(false);
   const [snaps, setSnaps] = useState<Snapshot[]>([]);
+  const [verify, setVerify] = useState(true);
+  const [issues, setIssues] = useState<FactIssue[] | null>(null);
+  const [checking, setChecking] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
   const deckCost = useRef(0);
@@ -55,12 +59,14 @@ export function App() {
   }, []);
 
   // ── persistence ────────────────────────────────────────────────────────────
-  const persist = (d: Deck, s: Story | null = story) => {
+  const issuesRef = useRef<FactIssue[] | null>(null);
+  issuesRef.current = issues;
+  const persist = (d: Deck, s: Story | null = story, iss: FactIssue[] | null = issuesRef.current) => {
     if (sample) return;
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(async () => {
       try {
-        await getRepo().save({ deck: d, storyline: s ?? undefined, brief, materialText, cost: deckCost.current });
+        await getRepo().save({ deck: d, storyline: s ?? undefined, brief, materialText, cost: deckCost.current, issues: iss });
         setLibrary(await getRepo().list());
       } catch (e) {
         setError(friendly(e));
@@ -106,8 +112,10 @@ export function App() {
     const flags = story.items.map(() => false);
     setDeck(current);
     setReady([...flags]);
+    setIssues(null);
     setScreen(3);
     abort.current = new AbortController();
+    let ok = false;
     try {
       const r = await generateDeck(
         getLlm(),
@@ -127,6 +135,7 @@ export function App() {
         abort.current.signal,
       );
       deckCost.current += r.cost;
+      ok = true;
       if (r.filled.length) setError(`有 ${r.filled.length} 页 AI 没有写完，已用故事线内容占位，可以点"AI 重写本页"补全。`);
     } catch (e) {
       setError(friendly(e));
@@ -134,8 +143,40 @@ export function App() {
       setBusy("");
       setPartial(null);
       setReady(current.slides.map(() => true));
-      persist(current, story);
+      persist(current, story, null);
     }
+    if (ok && verify) await runFactcheck(current);
+  }
+
+  // ── AI fact check ─────────────────────────────────────────────────────────
+  async function runFactcheck(d: Deck) {
+    setChecking(true);
+    try {
+      const r = await factcheckDeck(getLlm(), brief, material, d);
+      deckCost.current += r.cost;
+      setIssues(r.issues);
+      persist(d, story, r.issues);
+    } catch (e) {
+      setError(`核验没有完成：${friendly(e)}`);
+    } finally {
+      setChecking(false);
+    }
+  }
+  async function applyIssue(issue: FactIssue) {
+    if (!deck) return;
+    const k = deck.slides.findIndex((s) => s.id === issue.slideId);
+    const fixed = k >= 0 ? applyFix(deck.slides[k], issue) : null;
+    const rest = (issues ?? []).filter((i) => i.id !== issue.id);
+    setIssues(rest);
+    issuesRef.current = rest;
+    if (fixed) await onSlide(k, fixed, true);
+    else persist(deck, story, rest);
+  }
+  function ignoreIssue(issue: FactIssue) {
+    if (!deck) return;
+    const rest = (issues ?? []).filter((i) => i.id !== issue.id);
+    setIssues(rest);
+    persist(deck, story, rest);
   }
 
   // ── editor actions ─────────────────────────────────────────────────────────
@@ -171,6 +212,7 @@ export function App() {
     setDeck({ ...d, theme: brief.theme });
     setReady(d.slides.map(() => true));
     setStory(null);
+    setIssues(null);
     spent.value = 0;
     setError("");
     setScreen(3);
@@ -185,6 +227,7 @@ export function App() {
     setStory(rec.storyline ?? null);
     setDeck(rec.deck);
     setReady(rec.deck.slides.map(() => true));
+    setIssues(rec.issues ?? null);
     deckCost.current = rec.cost;
     spent.value = rec.cost;
     setSnaps(await getRepo().snapshots(id));
@@ -218,7 +261,7 @@ export function App() {
       {screen === 2 && story && (
         <>
           {topbar()}
-          <Storyline brief={brief} material={material} story={story} storyCost={storyCost} busy={!!busy} error={error} onStory={setStory} onRegenerate={makeStoryline} onConfirm={makeDeck} />
+          <Storyline brief={brief} material={material} story={story} storyCost={storyCost} verify={verify} onVerify={setVerify} busy={!!busy} error={error} onStory={setStory} onRegenerate={makeStoryline} onConfirm={makeDeck} />
         </>
       )}
       {screen === 3 && deck && (
@@ -237,6 +280,11 @@ export function App() {
           onRewrite={onRewrite}
           onUndo={onUndo}
           onStop={() => abort.current?.abort()}
+          issues={issues}
+          checking={checking}
+          onFactcheck={() => deck && void runFactcheck(deck)}
+          onApplyIssue={(i) => void applyIssue(i)}
+          onIgnoreIssue={ignoreIssue}
           renderTopbar={(a) => topbar(a)}
         />
       )}

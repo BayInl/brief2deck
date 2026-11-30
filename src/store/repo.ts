@@ -1,6 +1,7 @@
 // Persistence on Anna APS (storage.*). Single values are capped at 256 KiB by the host
 // (docs/spike.md #7); we keep each value well under 200 KB.
 import type { BriefParams, Deck, Slide, Storyline } from "../deck/types";
+import type { FactIssue } from "../ai/factcheck";
 import { call, getRuntime } from "../sdk/anna";
 
 export interface KV {
@@ -45,6 +46,8 @@ export interface DeckRecord {
   materialText: string;
   /** CU spent on this deck (sum of quotaConsumed). */
   cost: number;
+  /** Open AI fact-check findings (null = never checked). */
+  issues?: FactIssue[] | null;
 }
 export interface DeckSummary {
   id: string;

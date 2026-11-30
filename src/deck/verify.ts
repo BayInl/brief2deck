@@ -105,6 +105,7 @@ export function slideTexts(s: Slide): string[] {
     case "table":
       break;
   }
+  if (s.notes) t.push(s.notes);
   return t.filter(Boolean);
 }
 

@@ -8,6 +8,7 @@ import { domMeasurer } from "../render/measure-dom";
 import { summarise } from "../deck/verify";
 import { availableLayouts, convertLayout } from "../deck/convert";
 import { estimateRewrite } from "../ai/pipeline";
+import { applyFix, estimateFactcheck, type FactIssue } from "../ai/factcheck";
 import { fmtRange } from "../ai/models";
 import { buildDeck } from "./build";
 import { deliverPptx, type DeliverStage } from "../export/deliver";
@@ -38,10 +39,16 @@ export interface EditorProps {
   onStop: () => void;
   /** Renders the app top bar with the editor's actions (download / generation status) on the right. */
   renderTopbar: (actions: preact.ComponentChildren) => preact.ComponentChildren;
+  /** AI fact-check findings (null = not checked yet). */
+  issues: FactIssue[] | null;
+  checking: boolean;
+  onFactcheck: () => void;
+  onApplyIssue: (i: FactIssue) => void;
+  onIgnoreIssue: (i: FactIssue) => void;
 }
 
 export function Editor(props: EditorProps) {
-  const { deck, material, brief, ready, generating, partial, sample, error, snapCount, onDeck, onSlide, onRewrite, onUndo, onStop, renderTopbar } = props;
+  const { deck, material, brief, ready, generating, partial, sample, error, snapCount, onDeck, onSlide, onRewrite, onUndo, onStop, renderTopbar, issues, checking, onFactcheck, onApplyIssue, onIgnoreIssue } = props;
   const [sel, setSel] = useState(0);
   const [proof, setProof] = useState(true);
   const [tab, setTab] = useState<"edit" | "check">("edit");
@@ -63,6 +70,13 @@ export function Editor(props: EditorProps) {
   const sumAll = built.checks.filter((_, k) => ready[k] !== false).map(summarise).reduce((a, b) => ({ v: a.v + b.v, d: a.d + b.d, u: a.u + b.u }), { v: 0, d: 0, u: 0 });
   const rewriteEst = useMemo(() => estimateRewrite(brief, material, slide), [brief, material, slide]);
   const snaps = snapCount(slide.id);
+  // Drop findings the user already fixed by hand (quote no longer present).
+  const live = (issues ?? []).filter((it) => {
+    const s = deck.slides.find((x) => x.id === it.slideId);
+    return !!s && !!applyFix(s, it);
+  });
+  const issuesOf = (sid: string) => live.filter((it) => it.slideId === sid);
+  const fcEst = useMemo(() => estimateFactcheck(brief, material, deck), [brief, material, deck]);
 
   async function download() {
     setErr("");
@@ -138,6 +152,7 @@ export function Editor(props: EditorProps) {
                     </span>
                   )}
                   {ready[k] !== false && built.slides[k].overflow.length > 0 && <span class="flag">⚠ 文字过长</span>}
+                  {issuesOf(s.id).length > 0 && <span class="flag">⚑ {issuesOf(s.id).length} 处待核实</span>}
                 </span>
               </button>
             ))}
@@ -158,6 +173,7 @@ export function Editor(props: EditorProps) {
                 <span class="badge v">✓ 原文 {sumAll.v}</span>
                 <span class="badge d">≈ 推算 {sumAll.d}</span>
                 <span class="badge u">? {sumAll.u}</span>
+                {checking ? <span class="badge d">核验中…</span> : issues != null && <span class={`badge ${live.length ? "u" : "v"}`}>{live.length ? `⚑ 待核实 ${live.length}` : "✓ 已核验"}</span>}
               </div>
               <button class="toggle" aria-pressed={proof} onClick={() => setProof(!proof)}>
                 <span class="sw" />
@@ -188,7 +204,7 @@ export function Editor(props: EditorProps) {
                 编辑
               </button>
               <button role="tab" aria-selected={tab === "check"} class={tab === "check" ? "on" : ""} onClick={() => setTab("check")}>
-                校对 {sum.u > 0 ? <span class="badge u">{sum.u}</span> : null}
+                校对 {sum.u + issuesOf(slide.id).length > 0 ? <span class="badge u">{sum.u + issuesOf(slide.id).length}</span> : null}
               </button>
             </div>
 
@@ -231,6 +247,48 @@ export function Editor(props: EditorProps) {
                 )}
               </>
             ) : (
+              <>
+              <div class="sect">
+                <h4>
+                  AI 核验 <span>对照材料核查文字</span>
+                </h4>
+                {checking ? (
+                  <p class="empty-note"><span class="spin" /> 正在逐页核验…</p>
+                ) : issues == null ? (
+                  <p class="empty-note">还没有核验过这份稿件。</p>
+                ) : live.length === 0 ? (
+                  <p class="empty-note ok-note">✓ 未发现与材料不一致的说法。</p>
+                ) : (
+                  <p class="empty-note">全稿发现 {live.length} 处待核实{issuesOf(slide.id).length ? `，本页 ${issuesOf(slide.id).length} 处` : ""}。</p>
+                )}
+                <div class="issues">
+                  {[...issuesOf(slide.id), ...live.filter((x) => x.slideId !== slide.id)].map((it) => {
+                    const page = deck.slides.findIndex((x) => x.id === it.slideId);
+                    return (
+                      <div class={`issue ${it.severity}`} key={it.id}>
+                        <div class="issue-h">
+                          <button class="link-btn" onClick={() => setSel(page)}>第 {page + 1} 页</button>
+                          <span class="muted">{it.path === "notes" ? "讲稿" : it.path === "title" ? "标题" : "正文"}</span>
+                          <span class={`badge ${it.severity === "high" ? "u" : "d"}`}>{it.severity === "high" ? "矛盾/编造" : "需核实"}</span>
+                        </div>
+                        <p class="issue-q"><del>{it.quote}</del>{it.fix ? <> → <ins>{it.fix}</ins></> : it.fix === "" ? " → 删除" : null}</p>
+                        <p class="issue-p">{it.problem}</p>
+                        <div class="issue-a">
+                          {it.fix === null ? (
+                            <button class="btn sm" title="这一处没有可直接替换的改法，请手动修改" onClick={() => { setSel(page); setTab("edit"); }}>去手动修改</button>
+                          ) : (
+                            <button class="btn sm" onClick={() => onApplyIssue(it)}>采纳修改</button>
+                          )}
+                          <button class="btn ghost sm" onClick={() => onIgnoreIssue(it)}>忽略</button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button class="btn sm" style={{ marginTop: "8px" }} onClick={onFactcheck} disabled={checking || generating}>
+                  {issues == null ? "AI 核验全稿" : "重新核验"} · {fmtRange(fcEst)}
+                </button>
+              </div>
               <div class="sect">
                 <h4>
                   数字校对 <span>本页 {sum.v + sum.d + sum.u + dataCount} 处</span>
@@ -266,6 +324,7 @@ export function Editor(props: EditorProps) {
                   {dataCount === 0 && check.checks.length === 0 && check.gaps === 0 && <p class="empty-note">这一页没有需要校对的数字。</p>}
                 </div>
               </div>
+              </>
             )}
           </div>
           <div class="props-foot">

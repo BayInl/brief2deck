@@ -3,6 +3,7 @@ import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 import type { BriefParams, LayoutId, Material, OutlineItem, Storyline as Story } from "../deck/types";
 import { estimateDeck } from "../ai/pipeline";
+import { estimateFactcheckForPages } from "../ai/factcheck";
 import { fmtRange, fmtCU } from "../ai/models";
 import { isOffline } from "./services";
 
@@ -13,6 +14,8 @@ export interface StorylineProps {
   material: Material;
   story: Story;
   storyCost: number;
+  verify: boolean;
+  onVerify: (v: boolean) => void;
   busy: boolean;
   error: string;
   onStory: (s: Story) => void;
@@ -20,8 +23,13 @@ export interface StorylineProps {
   onConfirm: () => void;
 }
 
-export function Storyline({ brief, material, story, storyCost, busy, error, onStory, onRegenerate, onConfirm }: StorylineProps) {
-  const est = useMemo(() => estimateDeck(brief, material, story), [brief, material, story]);
+export function Storyline({ brief, material, story, storyCost, verify, onVerify, busy, error, onStory, onRegenerate, onConfirm }: StorylineProps) {
+  const est = useMemo(() => {
+    const d = estimateDeck(brief, material, story);
+    if (!verify) return d;
+    const v = estimateFactcheckForPages(material, story.items.length);
+    return [d[0] + v[0], d[1] + v[1]] as [number, number];
+  }, [brief, material, story, verify]);
   const setItems = (items: OutlineItem[]) => onStory({ ...story, items: items.map((it, i) => ({ ...it, id: `s${i + 1}` })) });
   const upd = (i: number, patch: Partial<OutlineItem>) => setItems(story.items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
   const move = (i: number, d: number) => {
@@ -158,6 +166,10 @@ export function Storyline({ brief, material, story, storyCost, busy, error, onSt
           <span class="muted hide-sm">{isOffline() ? "离线演示 · 不花额度" : `故事线已用 ${fmtCU(storyCost)} CU`}</span>
         </div>
         {error && <span class="err-line">{error}</span>}
+        <label class="cb2" title="成稿后再请 AI 逐页对照材料核查文字：矛盾、编造的事实、算错的数字">
+          <input type="checkbox" checked={verify} onChange={(e) => onVerify((e.target as HTMLInputElement).checked)} />
+          成稿后 AI 核验全稿
+        </label>
         <button class="btn ghost" onClick={onRegenerate} disabled={busy}>
           重新生成
         </button>

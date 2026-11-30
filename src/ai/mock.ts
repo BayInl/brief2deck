@@ -27,5 +27,8 @@ export function mockResponder(req: LlmRequest): string {
     const cur = m ? JSON.parse(m[1]) : { id: "s1", layout: "bullets", title: "示例" };
     return JSON.stringify({ ...cur, title: String(cur.title).replace(/^(（改写）)?/, "（改写）") });
   }
+  if (req.purpose === "factcheck") {
+    return JSON.stringify({ issues: [{ slide: 5, field: "notes", quote: "9 月放缓主要来自经销商库存", problem: "材料没有说明 9 月放缓的主要原因，这是推断", fix: "9 月放缓可能与经销商库存偏高有关", severity: "medium" }] });
+  }
   return "{}";
 }

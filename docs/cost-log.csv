@@ -13,3 +13,9 @@ time,env,call,hint,model,provider,input_tokens,output_tokens,max_tokens,thinking
 2026-11-30T20:21+08:00,staging draft rev17,deck (test3),qwen3.8-flash,qwen3.8-flash,,1153,664,2880,off,0.42,,no charts; no invented numbers
 2026-11-30T20:35+08:00,staging draft rev18,storyline (test4 compare),minimax-m3,minimax/minimax-m3,openrouter,993,550,1360,off,0.83,,9 pages; titles more precise
 2026-11-30T20:37+08:00,staging draft rev18,deck (test4 compare),minimax-m3,minimax/minimax-m3,openrouter,1770,1143,4170,off,1.64,,2 charts; takeaway −6.1%
+2026-11-30T21:05+08:00,staging draft rev19,storyline (test5 述职+核验),qwen3.8-flash,qwen3.8-flash,,858,709,,off,0.40,,8 pages
+2026-11-30T21:05+08:00,staging draft rev19,deck (test5),qwen3.8-flash,qwen3.8-flash,,1591,980,,off,0.60,,1 chart; no invented numbers
+2026-11-30T21:06+08:00,staging draft rev19,factcheck (test5),qwen3.8-flash,qwen3.8-flash,,1576,726,1200,off,0.50,,model found issues but all dropped: page ids s0..s7 vs model's page numbers (bug)
+2026-11-30T21:12+08:00,staging draft rev19,factcheck (rerun),qwen3.8-flash,qwen3.8-flash,,,,1200,off,0.53,992.58,wasted: app window not reloaded after push (old bundle)
+2026-11-30T21:15+08:00,staging draft rev20,factcheck (page-number keys),qwen3.8-flash,qwen3.8-flash,,1577,,1200,off,0.68,991.89,1 issue kept but model rambled in problem + text after JSON; fix missing -> UI offered to delete whole title (bug)
+2026-11-30T21:20+08:00,staging draft rev21,factcheck (tight prompt),qwen3.8-flash,qwen3.8-flash,,1577,,1500,off,0.23,991.66,clean JSON; minimal quote + sensible fix; endTurn

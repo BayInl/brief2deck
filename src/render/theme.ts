@@ -25,6 +25,11 @@ export interface Theme {
   numFaint: string;
   /** Muted bars in charts. */
   muted: string;
+  /** Below-target bars and other warnings. */
+  warn: string;
+  /** Material-gap placeholders ([待补充]): text colour and soft fill. */
+  gapInk: string;
+  gapFill: string;
   /** Text on accent-coloured panels. */
   onAccent: string;
   onAccentMute: string;
@@ -57,6 +62,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     band: "#EEF3FC",
     numFaint: "#E3EBF8",
     muted: "#9DB9EE",
+    warn: "#C2410C",
+    gapInk: "#9A6A00",
+    gapFill: "#FFF4D6",
     onAccent: "#FFFFFF",
     onAccentMute: "#CFE0FF",
     coverBg: "#0F2547",
@@ -85,6 +93,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     band: "#ECE4D3",
     numFaint: "#E8DEC8",
     muted: "#8D9A9E",
+    warn: "#C2410C",
+    gapInk: "#9A6A00",
+    gapFill: "#FFF4D6",
     onAccent: "#FBEFE2",
     onAccentMute: "#F2CDBE",
     coverBg: "#F5EFE3",

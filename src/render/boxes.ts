@@ -38,6 +38,8 @@ export interface Run {
   color?: string;
   weight?: TextStyle["weight"];
   font?: FontKind;
+  /** Material-gap placeholder: rendered as an amber fill-in chip (preview) / highlighted run (PPTX). */
+  gap?: boolean;
 }
 
 export interface Para {

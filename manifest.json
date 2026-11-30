@@ -40,6 +40,9 @@
       "connect-src": [
         "https:"
       ]
-    }
+    },
+    "browser_permissions": [
+      "fullscreen"
+    ]
   }
 }

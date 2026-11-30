@@ -1,0 +1,31 @@
+/* Slide canvas primitives rendered by SlideView (boxes → absolutely positioned elements). */
+.slide-frame { position: relative; overflow: hidden; border-radius: 4px; flex: none; }
+.slide-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+.bx { position: absolute; box-sizing: border-box; margin: 0; }
+.bx-text { display: flex; flex-direction: column; overflow: visible; }
+.bx-text p { margin: 0; }
+.bx-texture {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.24  0 0 0 0 0.15  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.bx-dot { position: absolute; left: 2px; width: 10px; height: 10px; border-radius: 50%; }
+.t-biz .bx-dot { background: #1f5fd1; }
+.t-ink .bx-dot { background: #b8402a; }
+.bx-table { border-collapse: collapse; table-layout: fixed; }
+.bx-table th, .bx-table td { padding: 0 18px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bx-table th { font-weight: 700; letter-spacing: 0.04em; }
+.bx-missing { border: 2px dashed; border-radius: 10px; display: grid; place-items: center; font-size: 24px; }
+.proof .bx-overflow { outline: 3px dashed #e0a800; outline-offset: 2px; }
+
+/* Proof view (校对视图) — editor only, never exported */
+.proof .num { position: relative; border-radius: 3px; }
+.proof .num.v { box-shadow: inset 0 -0.18em 0 rgba(46, 107, 87, 0.28); }
+.proof .num.d { box-shadow: inset 0 -0.18em 0 rgba(168, 111, 18, 0.32); }
+.proof .num.u { text-decoration: underline wavy #c23b22; text-decoration-thickness: 0.06em; text-underline-offset: 0.18em; }
+.proof .num::after {
+  position: absolute; right: -0.55em; top: -0.55em; font-size: max(0.32em, 11px); min-width: 1.5em; height: 1.5em; line-height: 1.5em;
+  text-align: center; border-radius: 50%; color: #fff; font-family: -apple-system, sans-serif; font-weight: 700; letter-spacing: 0;
+}
+.proof .num.v::after { content: "✓"; background: #2e6b57; }
+.proof .num.d::after { content: "≈"; background: #a86f12; }
+.proof .num.u::after { content: "?"; background: #c23b22; }
+.proof .bx-table .num::after { right: -0.9em; }

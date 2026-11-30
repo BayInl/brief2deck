@@ -81,3 +81,12 @@ describe("verifySlide", () => {
     expect(verifySlide(s, material).checks).toEqual([]);
   });
 });
+
+describe("verify · percentage points", () => {
+  it("treats 68% − 61% = 7 (pp) as derived", () => {
+    const mm = parseMaterial("续费率从 61% 提升到 68%。");
+    const s: Slide = { id: "x", layout: "stats", title: "续费率提升", stats: [{ value: "7", unit: "pp", label: "续费率提升" }, { value: "68", unit: "%", label: "续费率" }], sources: ["S1"] };
+    const v = verifySlide(s, mm);
+    expect(v.checks.find((c) => c.raw.startsWith("7"))?.verdict).toBe("d");
+  });
+});

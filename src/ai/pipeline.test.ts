@@ -95,3 +95,28 @@ describe("normalize", () => {
     expect(pr.user).toContain("列名：月份 | 营收（万） | 月目标（万）");
   });
 });
+
+describe("normalize · model quirks seen on staging", () => {
+  it("strips role prefixes from titles", () => {
+    const s = normalizeStoryline({ items: [{ title: "封面：华东区 Q3 销售复盘", layout: "cover" }, { title: "结语：巩固线上优势", layout: "closing" }] }, m, 6, "t");
+    expect(s.items.map((x) => x.title)).toEqual(["华东区 Q3 销售复盘", "巩固线上优势"]);
+  });
+  it("accepts table refs written as {table, columns} or top-level fields", () => {
+    const a = normalizeSlide({ layout: "table", title: "t", table: { table: "T2", category: "城市", columns: ["营收（万）"] } }, undefined, m, 0);
+    expect(a.layout).toBe("table");
+    const b = normalizeSlide({ layout: "table", title: "t", table: "T2", category: "城市", values: ["完成率"] }, undefined, m, 0);
+    expect(b.layout === "table" && b.data.values).toEqual(["完成率"]);
+  });
+});
+
+describe("normalize · test-2 findings", () => {
+  const one = parseMaterial("明年计划：会员达到 18 万。\n\n季度表：\n季度\t会员（万）\nQ1\t9.1\nQ2\t10.2");
+  it("downgrades a planned table that cites no table", () => {
+    const s = normalizeStoryline({ items: [{ title: "封面", layout: "cover" }, { title: "明年冲刺 18 万", layout: "table", sources: ["S1"] }] }, one, 6, "t");
+    expect(s.items[1].layout).toBe("bullets");
+  });
+  it("does not silently reuse the only table for an unrelated slide", () => {
+    const item = { id: "s2", title: "明年冲刺 18 万", layout: "table" as const, sources: ["S1"] };
+    expect(normalizeSlide({ layout: "table", title: "明年冲刺 18 万", points: [{ head: "会员 18 万" }] }, item, one, 1).layout).toBe("bullets");
+  });
+});

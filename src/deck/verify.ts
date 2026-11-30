@@ -76,6 +76,13 @@ export function findDerivation(n: ParsedNumber, pool: number[]): string | null {
   return null;
 }
 
+/** "7 个百分点" style numbers: difference of two percentages from the slide's sources. */
+function findPointDiff(n: ParsedNumber, pct: number[]): string | null {
+  const tol = displayTolerance(n.raw);
+  for (const a of pct) for (const b of pct) if (a !== b && close(Math.abs(a - b), Math.abs(n.value), tol)) return `${fmt(a)}% − ${fmt(b)}%`;
+  return null;
+}
+
 /** All human-visible text of a slide, used for verification and proof view. */
 export function slideTexts(s: Slide): string[] {
   const t: string[] = [s.title];
@@ -125,6 +132,8 @@ export function verifySlide(s: Slide, m: Material): SlideVerification {
     for (const n of extractNumbers(text)) if (!found.some((f) => f.raw === n.raw)) found.push(n);
   }
   const pool = src.filter((x) => allowed.has(x.source) && !x.percent).map((x) => x.value);
+  // Percentages of the same slide sources: their differences are "percentage points" (68% − 61% = 7 pp).
+  const pctPool = src.filter((x) => allowed.has(x.source) && x.percent).map((x) => x.value);
   for (const n of found) {
     const hit = findVerbatim(n, src);
     if (hit) {
@@ -137,7 +146,7 @@ export function verifySlide(s: Slide, m: Material): SlideVerification {
   // Pass 2: try to explain the rest from the slide's own number pool.
   for (const n of found) {
     if (byRaw.has(n.raw)) continue;
-    const why = findDerivation(n, pool);
+    const why = findDerivation(n, pool) ?? (n.percent ? null : findPointDiff(n, pctPool));
     const c: NumberCheck = why ? { raw: n.raw, verdict: "d", why } : { raw: n.raw, verdict: "u" };
     checks.push(c);
     byRaw.set(n.raw, c);

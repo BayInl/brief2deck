@@ -5,6 +5,8 @@ import { GAP_MARK, LAYOUTS } from "../deck/types";
 import { findColumn, resolveDataRef } from "../deck/dataref";
 
 type Obj = Record<string, unknown>;
+/** Drop role prefixes models like to add to titles: "封面：…", "结尾:…", "第3页：…". */
+export const cleanTitle = (t: string) => t.replace(/^\s*(封面|结尾|结语|尾页|标题|第\s*\d+\s*页)\s*[:：]\s*/, "").trim();
 const str = (v: unknown, max = 200): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").replace(/\s+/g, " ").trim().slice(0, max);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const LAYOUT_ALIASES: Record<string, LayoutId> = { closing: "cover", ending: "cover", end: "cover", title: "cover", list: "bullets", points: "bullets", bullet: "bullets", stat: "stats", numbers: "stats", kpi: "stats", comparison: "compare", vs: "compare", bar: "chart", line: "chart", pie: "chart", graph: "chart" };
@@ -28,12 +30,14 @@ export function normalizeStoryline(o: Obj | null, m: Material, pages: number, fa
   const items: OutlineItem[] = [];
   raw.forEach((r) => {
     const x = (r ?? {}) as Obj;
-    const title = str(x.title ?? x.headline, 60);
+    const title = cleanTitle(str(x.title ?? x.headline, 60));
     if (!title) return;
     let layout = asLayout(x.layout) ?? "bullets";
     const variant = str(x.layout).toLowerCase() === "closing" || str(x.variant) === "closing" ? "closing" : undefined;
-    if (needsTable(layout) && m.tables.length === 0) layout = "bullets"; // no data → no charts (anti-fabrication)
-    items.push({ id: `s${items.length + 1}`, title, layout, variant, intent: str(x.intent ?? x.note ?? x.description, 80) || undefined, sources: sourcesOf(x.sources, m), section: str(x.section, 20) || undefined });
+    const srcs = sourcesOf(x.sources, m);
+    // Charts/tables only when the page actually cites a pasted table (anti-fabrication / no mismatched data).
+    if (needsTable(layout) && (m.tables.length === 0 || !srcs.some((id) => id.startsWith("T")))) layout = "bullets";
+    items.push({ id: `s${items.length + 1}`, title, layout, variant, intent: str(x.intent ?? x.note ?? x.description, 80) || undefined, sources: srcs, section: str(x.section, 20) || undefined });
   });
   const max = Math.min(16, pages + 2);
   const trimmed = items.slice(0, max);
@@ -48,8 +52,12 @@ export function normalizeStoryline(o: Obj | null, m: Material, pages: number, fa
 // ── DataRef repair ──────────────────────────────────────────────────────────
 /** Validate a DataRef; fix column names / table id when possible; null if unusable. */
 export function repairDataRef(v: unknown, m: Material): DataRef | null {
-  const x = (v ?? {}) as Obj;
-  const table = m.tables.find((t) => t.id === str(x.table, 8).toUpperCase()) ?? (m.tables.length === 1 ? m.tables[0] : undefined);
+  const x0 = (typeof v === "string" ? { table: v } : (v ?? {})) as Obj;
+  // accept common variants: {table:"T2", columns:[…]}, {tableId:…}, {category, values} at top level
+  const x: Obj = { ...x0, table: x0.table ?? x0.tableId ?? x0.id, values: x0.values ?? x0.columns ?? x0.series ?? x0.fields, category: x0.category ?? x0.label ?? x0.x };
+  // Only fall back to the sole table when the model clearly meant a table (gave columns / a category).
+  const named = m.tables.find((t) => t.id === str(x.table, 8).toUpperCase());
+  const table = named ?? (m.tables.length === 1 && (arr(x.values).length || str(x.category)) ? m.tables[0] : undefined);
   if (!table) return null;
   let category = str(x.category, 40);
   let values = arr(x.values).map((s) => str(s, 40)).filter(Boolean);
@@ -85,7 +93,7 @@ export function normalizeSlide(o: Obj, item: OutlineItem | undefined, m: Materia
   const layout = asLayout(o.layout) ?? item?.layout ?? "bullets";
   const base = {
     id: item?.id ?? `s${index + 1}`,
-    title: str(o.title, 48) || item?.title || "未命名页面",
+    title: cleanTitle(str(o.title, 48)) || item?.title || "未命名页面",
     notes: str(o.notes, 200) || undefined,
     sources: sourcesOf(o.sources, m).length ? sourcesOf(o.sources, m) : item?.sources,
   };
@@ -116,12 +124,13 @@ export function normalizeSlide(o: Obj, item: OutlineItem | undefined, m: Materia
       return left.head && right.head && left.items.length && right.items.length ? { ...base, layout: "compare", left, right } : degradeToBullets(base, item, o);
     }
     case "table": {
-      const data = repairDataRef(o.data ?? o.dataRef, m);
+      if (item && !(item.sources ?? []).some((id) => id.startsWith("T")) && !/^T\d+$/i.test(str((o.data as Obj)?.table ?? o.table))) return degradeToBullets(base, item, o);
+      const data = repairDataRef(o.data ?? o.dataRef ?? (typeof o.table === "object" ? o.table : { table: o.table, category: o.category, values: o.values ?? o.columns }), m);
       return data ? { ...base, layout: "table", data, highlight: str(o.highlight, 30) || undefined, sources: [...new Set([data.table, ...(base.sources ?? [])])] } : degradeToBullets(base, item, o);
     }
     case "chart": {
       const c = ((o.chart ?? o) as Obj) ?? {};
-      const data = repairDataRef(c.data ?? c.dataRef ?? o.data, m);
+      const data = repairDataRef(c.data ?? c.dataRef ?? o.data ?? { table: c.table ?? o.table, category: c.category ?? o.category, values: c.values ?? o.values }, m);
       if (!data) return degradeToBullets(base, item, o);
       const type: ChartType = (["bar", "line", "pie"] as const).includes(str(c.type) as ChartType) ? (str(c.type) as ChartType) : "bar";
       const table = m.tables.find((t) => t.id === data.table)!;

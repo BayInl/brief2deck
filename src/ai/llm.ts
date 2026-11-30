@@ -37,12 +37,14 @@ export interface LedgerEntry {
   inputTokens?: number;
   outputTokens?: number;
   stopReason: string;
+  /** Raw model text (kept only in memory, used by the debug panel). */
+  text: string;
 }
 type LedgerListener = (e: LedgerEntry) => void;
 const ledgerListeners = new Set<LedgerListener>();
 export const onLedger = (fn: LedgerListener) => (ledgerListeners.add(fn), () => ledgerListeners.delete(fn));
 function record(purpose: string, r: LlmResult) {
-  const e: LedgerEntry = { at: Date.now(), purpose, model: r.model, cost: r.cost, inputTokens: r.inputTokens, outputTokens: r.outputTokens, stopReason: r.stopReason };
+  const e: LedgerEntry = { at: Date.now(), purpose, model: r.model, cost: r.cost, inputTokens: r.inputTokens, outputTokens: r.outputTokens, stopReason: r.stopReason, text: r.text };
   ledgerListeners.forEach((fn) => fn(e));
 }
 
@@ -54,13 +56,15 @@ function isModelError(e: HostError): boolean {
 
 const messages = (req: LlmRequest) => [{ role: "user", content: { type: "text", text: req.user } }];
 
-export function hostLlm(): LlmAdapter {
+export function hostLlm(opts: { force?: () => number | null } = {}): LlmAdapter {
   let preferred = 0; // index of the last model that worked
 
   async function withFallback<T>(fn: (m: ModelInfo) => Promise<T>, started: () => boolean): Promise<T> {
     let lastErr: unknown;
+    const forced = opts.force?.() ?? null;
     for (let k = 0; k < MODEL_CHAIN.length; k++) {
-      const idx = (preferred + k) % MODEL_CHAIN.length;
+      const idx = forced != null ? forced : (preferred + k) % MODEL_CHAIN.length;
+      if (forced != null && k > 0) break; // debug: no fallback when a model is forced
       try {
         const r = await fn(MODEL_CHAIN[idx]);
         preferred = idx;

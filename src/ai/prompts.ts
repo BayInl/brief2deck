@@ -30,7 +30,10 @@ function briefBlock(p: BriefParams): string {
 const NUMBER_RULE = `数字规则（最重要）：
 - 正文里出现的每个数字，必须是材料原文中的数字，或能由材料中的数字直接算出（差值、比值、占比、增长率）。
 - 材料里没有的具体数字，一律写"[待补充]"，绝不编造、估计或补全。没有数字也可以写定性内容。
-- 图表和表格不要写任何数字，只引用表格编号和列名（必须与表头一字不差），程序会从原表读取。`;
+- 图表和表格不要写任何数字，只引用表格编号和列名（必须与表头一字不差），程序会从原表读取。
+事实规则：
+- 定性的事实（原因、效果、评价）也只能来自材料，不得自行补充"预算消耗快""ROI承压"之类材料里没有的说法。材料不够时宁可少写一条。
+- 标题和结论里的判断必须逐项核对数据（例如说"前三季度未达标"前，先确认每个季度是否都低于目标）。`;
 
 const SCENE_HINT: Record<string, string> = {
   周报: "结构建议：本周结论 → 关键数据 → 进展与问题 → 下周计划。",
@@ -47,7 +50,7 @@ export function storylinePrompt(p: BriefParams, m: Material): { system: string; 
 任务：根据用户材料，规划一份约 ${p.pages} 页的汇报，每页给出一个观点句标题。
 
 要求：
-1. 标题必须是观点句（包含判断或结论，例如"9 月增速放缓，渠道库存是主因"），不超过 24 个字；不要用"背景""概述""数据分析"这类名词标题。
+1. 封面标题直接写汇报标题，不要加"封面："之类的前缀；其余标题必须是观点句（包含判断或结论，例如"9 月增速放缓，渠道库存是主因"），不超过 24 个字；不要用"背景""概述""数据分析"这类名词标题。
 2. 第 1 页是封面（layout: "cover"）；最后一页可以是结尾（layout: "closing"）。
 3. 每页选择一种版式 layout：
    - "bullets"：2–4 个要点
@@ -59,7 +62,8 @@ export function storylinePrompt(p: BriefParams, m: Material): { system: string; 
 5. intent：用不超过 30 字说明这一页放什么内容。
 6. gaps：列出汇报需要但材料里缺少的信息（每条不超过 30 字，可注明页码），没有就给空数组。
 7. ${SCENE_HINT[p.scene] ?? SCENE_HINT["通用"]}
-8. 不得编造材料中不存在的数字或事实。
+8. 不得编造材料中不存在的数字或事实；标题里的判断必须逐项核对材料数据。
+9. 只有当这一页引用了材料中的表格（sources 里有 T 开头的编号）时，才能用 chart 或 table。
 
 只输出一个 JSON 对象，不要 Markdown 代码块，不要任何解释。格式：
 {"title":"汇报标题","thesis":"一句话核心结论（不超过 40 字）","items":[{"title":"观点句标题","layout":"cover","intent":"…","sources":["S1"],"section":"章节名"}],"gaps":[{"page":4,"text":"缺少老客续约率"}]}`;
@@ -78,6 +82,7 @@ const SLIDE_SCHEMA = `每页字段：
 - chart：chart: {"type":"bar|line|pie","data":{"table":"T1","category":"类别列名","values":["一个数值列名"]},"line":"可选，作为参考虚线的列名（如目标列）","highlight":"要强调的类别值"}，takeaway: {"label":"≤10字","value":"一个关键数字","text":"≤30字"}`;
 
 const EXAMPLE = `示例（一行一个对象）：
+{"id":"s6","layout":"table","title":"上海超额完成，南京缺口最大","data":{"table":"T2","category":"城市","values":["营收（万）","完成率"]},"highlight":"南京","notes":"上海超额完成，南京完成率最低，主要是两家大客户延期。","sources":["T2","S6"]}
 {"id":"s3","layout":"chart","title":"7–9 月营收逐月回落，9 月低于目标","chart":{"type":"bar","data":{"table":"T1","category":"月份","values":["营收（万）"]},"line":"月目标（万）","highlight":"9月"},"takeaway":{"label":"9 月 vs 目标","value":"−6.1%","text":"单位：万元，数据来自月度营收表"},"notes":"三个月都超过一千万，但逐月回落，9 月低于目标。","sources":["T1"]}`;
 
 export function deckPrompt(p: BriefParams, m: Material, s: Storyline, onlyIds?: string[]): { system: string; user: string } {
@@ -87,6 +92,8 @@ export function deckPrompt(p: BriefParams, m: Material, s: Storyline, onlyIds?: 
 ${NUMBER_RULE}
 
 写作要求：每页只讲一个观点，文字精炼具体，不写空话套话；论据尽量引用材料中的事实。
+讲稿备注必须与本页内容一致，不得出现与材料矛盾的说法。takeaway 的关键数字优先用百分比或差值，并带单位。
+标题不要加"封面：""结尾："等前缀。
 
 ${SLIDE_SCHEMA}
 

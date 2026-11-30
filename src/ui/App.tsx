@@ -15,6 +15,7 @@ import { Topbar } from "./Topbar";
 import { Brief } from "./Brief";
 import { Storyline } from "./Storyline";
 import { Editor } from "./Editor";
+import { DebugDock } from "./DebugDock";
 
 type Screen = 1 | 2 | 3;
 const newId = () => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -239,6 +240,7 @@ export function App() {
           renderTopbar={(a) => topbar(a)}
         />
       )}
+      {__ANNA_DEBUG__ && <DebugDock />}
       {showLib && (
         <>
           <div class="drawer-back" onClick={() => setShowLib(false)} />

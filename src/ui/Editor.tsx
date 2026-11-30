@@ -1,5 +1,5 @@
 // Screen ③: streaming generation, preview with proof view, editing, AI rewrite, PPTX download.
-import { useMemo, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type * as preact from "preact";
 import type { BriefParams, Deck, LayoutId, Material, Slide, ThemeId } from "../deck/types";
 import { SlideView } from "../render/SlideView";
@@ -16,8 +16,12 @@ import { SlideEditor } from "./SlideEditor";
 import { Icon } from "./icons";
 import { isOffline } from "./services";
 import { call } from "../sdk/anna";
+import { safeFilename } from "../delivery/download";
+import { fit169, fixable, LAYOUT_NAME, layoutName, pathLabel, precheck, precheckClean, severityLabel, type PrecheckResult } from "./logic";
+import { Present } from "./Present";
+import { Precheck } from "./Precheck";
 
-const LAYOUT_NAME: Record<string, string> = { cover: "封面", bullets: "要点", chart: "图表", stats: "数据卡", compare: "对比", table: "表格" };
+type Deliver = (deck: Deck, built: ReturnType<typeof buildDeck>, onStage: (s: DeliverStage) => void, material?: Material) => ReturnType<typeof deliverPptx>;
 const QUICK = ["更简洁", "观点更鲜明", "换成对比", "口语化讲稿"];
 
 export interface EditorProps {
@@ -43,7 +47,8 @@ export interface EditorProps {
   issues: FactIssue[] | null;
   checking: boolean;
   onFactcheck: () => void;
-  onApplyIssue: (i: FactIssue) => void;
+  /** Applies one finding (pushes an undo snapshot first). Resolves when the slide is updated. */
+  onApplyIssue: (i: FactIssue) => Promise<void> | void;
   onIgnoreIssue: (i: FactIssue) => void;
 }
 
@@ -56,6 +61,19 @@ export function Editor(props: EditorProps) {
   const [rewriting, setRewriting] = useState(false);
   const [stage, setStage] = useState<DeliverStage | "error" | null>(null);
   const [err, setErr] = useState("");
+  const [presenting, setPresenting] = useState(false);
+  const [pre, setPre] = useState<PrecheckResult | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: number } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  // The rewrite box is collapsible so it never crushes the fields in a short (≈560 px) window.
+  const [rwOpen, setRwOpen] = useState(() => window.innerHeight > 720);
+  const thumbsRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const rwRef = useRef<HTMLTextAreaElement>(null);
+  const [stageBox, setStageBox] = useState({ w: 0, h: 0 });
+  const toastTimer = useRef<number | undefined>(undefined);
+  const flashTimer = useRef<number | undefined>(undefined);
   const theme = THEMES[deck.theme];
   const built = useMemo(() => buildDeck(deck, material, domMeasurer), [deck, material]);
   const i = Math.min(sel, deck.slides.length - 1);
@@ -77,12 +95,80 @@ export function Editor(props: EditorProps) {
   });
   const issuesOf = (sid: string) => live.filter((it) => it.slideId === sid);
   const fcEst = useMemo(() => estimateFactcheck(brief, material, deck), [brief, material, deck, quality.value]);
+  const autoFixes = fixable(live);
 
+  // Keep the selected thumbnail in view (fact-check jumps, presentation exit, precheck links).
+  useEffect(() => {
+    thumbsRef.current?.querySelector<HTMLElement>(`[data-k="${i}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [i]);
+  // Stage: the largest 16:9 slide that fits the free space (max 820 px wide).
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setStageBox({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    setStageBox({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => () => (window.clearTimeout(toastTimer.current), window.clearTimeout(flashTimer.current)), []);
+  const stageW = fit169(Math.min(stageBox.w, 820), stageBox.h).width;
+
+  const showToast = (text: string, undo?: number) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ text, undo });
+    toastTimer.current = window.setTimeout(() => setToast(null), undo != null ? 6000 : 4500);
+  };
+  /** Select a slide and briefly highlight it (thumbnail + stage). */
+  const jump = (k: number) => {
+    if (k < 0 || k >= deck.slides.length) return;
+    setSel(k);
+    window.clearTimeout(flashTimer.current);
+    setFlash(null);
+    requestAnimationFrame(() => setFlash(deck.slides[k].id));
+    flashTimer.current = window.setTimeout(() => setFlash(null), 1400);
+  };
+
+  async function applyOne(it: FactIssue) {
+    const page = deck.slides.findIndex((x) => x.id === it.slideId);
+    setApplying(true);
+    try {
+      await onApplyIssue(it);
+    } finally {
+      setApplying(false);
+    }
+    if (page >= 0) jump(page);
+    if (sample) showToast("已采纳");
+    else showToast("已采纳，可回退", page >= 0 ? page : undefined);
+  }
+  async function applyAll() {
+    const list = autoFixes;
+    if (!list.length) return;
+    setApplying(true);
+    try {
+      // Sequentially: every apply reads the live deck, so later fixes see earlier ones.
+      for (const it of list) await onApplyIssue(it);
+    } finally {
+      setApplying(false);
+    }
+    showToast(sample ? `已采纳 ${list.length} 处` : `已采纳 ${list.length} 处，可在各页"回退到上一版"`);
+  }
+
+  /** "下载 PPTX": precheck first; a clean deck downloads right away. */
+  function requestDownload() {
+    const r = precheck(deck, built, live);
+    if (precheckClean(r)) void download();
+    else setPre(r);
+  }
   async function download() {
     setErr("");
+    setPre(null);
     try {
-      await deliverPptx(deck, built, setStage);
-      setTimeout(() => setStage(null), 4000);
+      // material: added by pptx export
+      await (deliverPptx as unknown as Deliver)(deck, built, setStage, material);
+      setStage(null);
+      const name = safeFilename(deck.title || "汇报").replace(/\.pptx$/, "");
+      const withNotes = deck.slides.some((x) => x.notes?.trim());
+      showToast(`《${name}》.pptx · ${deck.slides.length} 页 · 原生可编辑${withNotes ? " · 讲稿已写入备注" : ""}`);
     } catch (e) {
       const x = e as { code?: string; message?: string };
       setStage("error");
@@ -99,6 +185,11 @@ export function Editor(props: EditorProps) {
     }
   }
   const busyDl = stage === "building" || stage === "uploading";
+  const closePresent = useCallback((k: number) => {
+    setPresenting(false);
+    setSel(k);
+  }, []);
+  const isClosing = slide.layout === "cover" && slide.variant === "closing";
 
   return (
     <>
@@ -120,7 +211,11 @@ export function Editor(props: EditorProps) {
             {stage === "error" && `下载失败：${err}`}
           </div>
         )}
-        <button class="btn ink" onClick={download} disabled={busyDl || generating} title={generating ? "成稿完成后可下载" : undefined}>
+        <button class="btn" onClick={() => setPresenting(true)} disabled={generating} title={generating ? "成稿完成后可演示" : "全屏演示（不花额度）· 从当前页开始"}>
+          <Icon name="play" />
+          演示
+        </button>
+        <button class="btn stamp" onClick={requestDownload} disabled={busyDl || generating} title={generating ? "成稿完成后可下载" : undefined}>
           <Icon name="download" />
           下载 PPTX
         </button>
@@ -131,13 +226,13 @@ export function Editor(props: EditorProps) {
             <b>{deck.title}</b>
             <span>{deck.slides.length} 页</span>
           </div>
-          <div class="thumbs scroll">
+          <div class="thumbs scroll" ref={thumbsRef}>
             {deck.slides.map((s, k) => (
-              <button class={`th${k === i ? " sel" : ""}`} key={s.id} onClick={() => setSel(k)} aria-label={`第 ${k + 1} 页：${s.title}`} aria-current={k === i}>
+              <button class={`th${k === i ? " sel" : ""}${flash === s.id ? " flash" : ""}`} key={s.id} data-k={k} onClick={() => setSel(k)} aria-label={`第 ${k + 1} 页：${s.title}`} aria-current={k === i}>
                 <span class="k">{k + 1}</span>
-                <span>
+                <span class="th-body">
                   {ready[k] !== false ? (
-                    <SlideView boxes={built.slides[k].boxes} theme={theme} width={168} />
+                    <SlideView boxes={built.slides[k].boxes} theme={theme} />
                   ) : partial?.index === k ? (
                     <span class="writing">
                       <span class="wt">{s.title}</span>
@@ -148,7 +243,7 @@ export function Editor(props: EditorProps) {
                   ) : (
                     <span class="ghost-slide">
                       <span class="gt">{s.title}</span>
-                      <span class="gs">等待中 · {LAYOUT_NAME[s.layout]}</span>
+                      <span class="gs">等待中 · {layoutName(s)}</span>
                     </span>
                   )}
                   {ready[k] !== false && built.slides[k].overflow.length > 0 && <span class="flag">⚠ 文字过长</span>}
@@ -164,11 +259,11 @@ export function Editor(props: EditorProps) {
             <div class="where">
               <b>第 {i + 1} 页</b>
               <span class="muted">
-                {LAYOUT_NAME[slide.layout]}
+                {layoutName(slide)}
                 {slide.sources?.length ? ` · 来源 ${slide.sources.join(" ")}` : ""}
               </span>
             </div>
-            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <div class="stage-tools">
               <div class="legend-mini" title="整份稿件的数字校对统计">
                 <span class="badge v">✓ 原文 {sumAll.v}</span>
                 <span class="badge d">≈ 推算 {sumAll.d}</span>
@@ -181,9 +276,9 @@ export function Editor(props: EditorProps) {
               </button>
             </div>
           </div>
-          <div class="stage">
-            <div class="stage-inner" style={{ position: "relative" }}>
-              <SlideView boxes={cur.boxes} theme={theme} proof={proof && isReady} verification={check} />
+          <div class="stage" ref={stageRef}>
+            <div class={`stage-inner${flash === slide.id ? " flash" : ""}`} style={{ position: "relative", width: stageW ? `${stageW}px` : undefined }}>
+              {stageW > 0 && <SlideView boxes={cur.boxes} theme={theme} proof={proof && isReady} verification={check} width={stageW} />}
               {!isReady && <div class="stage-wait">AI 正在撰写这一页…</div>}
             </div>
           </div>
@@ -214,6 +309,16 @@ export function Editor(props: EditorProps) {
                   <h4>
                     版式 <span>切换不花额度</span>
                   </h4>
+                  {isClosing ? (
+                    <div class="layouts">
+                      <button class="lt" disabled={!isReady} onClick={() => onSlide(i, { ...slide, variant: "cover" }, true)}>
+                        {LAYOUT_NAME.cover}
+                      </button>
+                      <button class="lt on" disabled={!isReady}>
+                        {LAYOUT_NAME.closing}
+                      </button>
+                    </div>
+                  ) : (
                   <div class="layouts">
                     {(["cover", "bullets", "chart", "stats", "compare", "table"] as LayoutId[]).map((l) => {
                       const ok = availableLayouts(slide, material).includes(l);
@@ -224,6 +329,7 @@ export function Editor(props: EditorProps) {
                       );
                     })}
                   </div>
+                  )}
                 </div>
                 <div class="sect">
                   <h4>
@@ -259,25 +365,32 @@ export function Editor(props: EditorProps) {
                 ) : live.length === 0 ? (
                   <p class="empty-note ok-note">✓ 未发现与材料不一致的说法。</p>
                 ) : (
-                  <p class="empty-note">全稿发现 {live.length} 处待核实{issuesOf(slide.id).length ? `，本页 ${issuesOf(slide.id).length} 处` : ""}。</p>
+                  <div class="issues-sum">
+                    <p class="empty-note">全稿发现 {live.length} 处待核实{issuesOf(slide.id).length ? `，本页 ${issuesOf(slide.id).length} 处` : ""}。</p>
+                    {autoFixes.length > 0 && (
+                      <button class="btn sm" onClick={() => void applyAll()} disabled={applying || generating} title="依次采纳所有给出了改法的建议；每页都可以回退">
+                        全部采纳 ({autoFixes.length})
+                      </button>
+                    )}
+                  </div>
                 )}
                 <div class="issues">
                   {[...issuesOf(slide.id), ...live.filter((x) => x.slideId !== slide.id)].map((it) => {
                     const page = deck.slides.findIndex((x) => x.id === it.slideId);
                     return (
-                      <div class={`issue ${it.severity}`} key={it.id}>
+                      <div class={`issue ${it.severity}${page === i ? " here" : ""}`} key={it.id} onClick={() => jump(page)} title={`查看第 ${page + 1} 页`}>
                         <div class="issue-h">
-                          <button class="link-btn" onClick={() => setSel(page)}>第 {page + 1} 页</button>
-                          <span class="muted">{it.path === "notes" ? "讲稿" : it.path === "title" ? "标题" : "正文"}</span>
-                          <span class={`badge ${it.severity === "high" ? "u" : "d"}`}>{it.severity === "high" ? "矛盾/编造" : "需核实"}</span>
+                          <span class="issue-page">第 {page + 1} 页</span>
+                          <span class="muted">{pathLabel(it.path)}</span>
+                          <span class={`badge ${it.severity === "high" ? "u" : "d"}`}>{severityLabel(it.severity)}</span>
                         </div>
                         <p class="issue-q"><del>{it.quote}</del>{it.fix ? <> → <ins>{it.fix}</ins></> : it.fix === "" ? " → 删除" : null}</p>
                         <p class="issue-p">{it.problem}</p>
-                        <div class="issue-a">
+                        <div class="issue-a" onClick={(e) => e.stopPropagation()}>
                           {it.fix === null ? (
-                            <button class="btn sm" title="这一处没有可直接替换的改法，请手动修改" onClick={() => { setSel(page); setTab("edit"); }}>去手动修改</button>
+                            <button class="btn sm" title="这一处没有可直接替换的改法，请手动修改" onClick={() => { jump(page); setTab("edit"); }}>去手动修改</button>
                           ) : (
-                            <button class="btn sm" onClick={() => onApplyIssue(it)}>采纳修改</button>
+                            <button class="btn sm" disabled={applying} onClick={() => void applyOne(it)}>采纳</button>
                           )}
                           <button class="btn ghost sm" onClick={() => onIgnoreIssue(it)}>忽略</button>
                         </div>
@@ -327,22 +440,45 @@ export function Editor(props: EditorProps) {
               </>
             )}
           </div>
-          <div class="props-foot">
-            <div class="rewrite">
-              <textarea rows={2} placeholder="让 AI 重写这一页，例如：标题更直接，点出 9 月原因" value={instr} onInput={(e) => setInstr((e.target as HTMLTextAreaElement).value)} disabled={!isReady || generating} />
-              <div class="quick">
-                {QUICK.map((q) => (
-                  <button key={q} onClick={() => setInstr(q)} disabled={!isReady || generating}>
-                    {q}
+          <div class={`props-foot${rwOpen ? " open" : ""}`}>
+            {rwOpen ? (
+              <>
+                <div class="rewrite">
+                  <textarea ref={rwRef} rows={2} placeholder="让 AI 重写这一页，例如：标题更直接，点出 9 月原因" value={instr} onInput={(e) => setInstr((e.target as HTMLTextAreaElement).value)} disabled={!isReady || generating} />
+                  <div class="quick">
+                    {QUICK.map((q) => (
+                      <button key={q} onClick={() => setInstr(q)} disabled={!isReady || generating}>
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div class="rw-row">
+                  <button class="btn rw-btn" onClick={rewrite} disabled={!isReady || generating || rewriting}>
+                    <Icon name="spark" />
+                    {rewriting ? "正在重写…" : "AI 重写本页"}
+                    <span class="cost">{fmtRange(rewriteEst)}</span>
                   </button>
-                ))}
-              </div>
-            </div>
-            <button class="btn stamp" style={{ width: "100%" }} onClick={rewrite} disabled={!isReady || generating || rewriting}>
-              <Icon name="spark" />
-              {rewriting ? "正在重写…" : "AI 重写本页"}
-              <span class="cost">{fmtRange(rewriteEst)}</span>
-            </button>
+                  <button class="btn ghost sm" onClick={() => setRwOpen(false)} aria-label="收起 AI 重写" title="收起">
+                    收起
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                class="btn rw-btn"
+                onClick={() => {
+                  setRwOpen(true);
+                  requestAnimationFrame(() => rwRef.current?.focus());
+                }}
+                disabled={!isReady || generating || rewriting}
+                aria-expanded={false}
+              >
+                <Icon name="spark" />
+                {rewriting ? "正在重写…" : "AI 重写本页…"}
+                <span class="cost">{fmtRange(rewriteEst)}</span>
+              </button>
+            )}
             <div class="snap">
               <span>改坏了也没关系</span>
               <button class="link-btn" disabled={!snaps} onClick={() => onUndo(i)}>
@@ -357,6 +493,26 @@ export function Editor(props: EditorProps) {
           </div>
         </aside>
       </main>
+      {toast && (
+        <div class="toast" role="status" aria-live="polite">
+          <span>{toast.text}</span>
+          {toast.undo != null && snapCount(deck.slides[toast.undo]?.id ?? "") > 0 && (
+            <button
+              class="link-btn"
+              onClick={() => {
+                const k = toast.undo as number;
+                setToast(null);
+                setSel(k);
+                onUndo(k);
+              }}
+            >
+              回退
+            </button>
+          )}
+        </div>
+      )}
+      {pre && <Precheck result={pre} onJump={(k) => (setPre(null), setTab("edit"), jump(k))} onDownload={() => void download()} onCancel={() => setPre(null)} />}
+      {presenting && <Present deck={deck} built={built} start={i} onClose={closePresent} />}
     </>
   );
 }

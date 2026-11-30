@@ -6,6 +6,7 @@ import { estimateDeck } from "../ai/pipeline";
 import { estimateFactcheckForPages } from "../ai/factcheck";
 import { fmtRange, fmtCU, quality } from "../ai/models";
 import { isOffline } from "./services";
+import { extractNumbers } from "../material/numbers";
 
 const LAYOUT_LABEL: Record<string, string> = { cover: "封面", closing: "结尾", bullets: "要点", stats: "数据卡", compare: "对比", chart: "图表", table: "表格" };
 
@@ -42,6 +43,8 @@ export function Storyline({ brief, material, story, storyCost, verify, onVerify,
   const layouts: (LayoutId | "closing")[] = material.tables.length ? ["cover", "bullets", "stats", "compare", "chart", "table", "closing"] : ["cover", "bullets", "stats", "compare", "closing"];
   const gapFor = (page: number) => story.gaps.filter((g) => g.page === page);
   const looseGaps = story.gaps.filter((g) => !g.page || g.page > story.items.length);
+  // No numbers in the material: tell the user up front that nothing will be invented.
+  const noNumbers = useMemo(() => !material.tables.length && extractNumbers(material.text).length === 0, [material]);
   const sections: (string | undefined)[] = story.items.map((it, i) => (it.section && it.section !== story.items[i - 1]?.section ? it.section : undefined));
 
   return (
@@ -66,8 +69,13 @@ export function Storyline({ brief, material, story, storyCost, verify, onVerify,
           <span>来源</span>
           <span class="margin-h">批注</span>
         </div>
-        {looseGaps.length > 0 && (
+        {(looseGaps.length > 0 || noNumbers) && (
           <div class="gap-notes">
+            {noNumbers && (
+              <div class="note o" role="note">
+                <b>未提供数据</b>：不会编造数字，含数据的位置会留空待填
+              </div>
+            )}
             {looseGaps.map((g, k) => (
               <div class="note o" key={k}>
                 <b>材料缺口</b>：{g.text}

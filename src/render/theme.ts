@@ -108,12 +108,16 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
 };
 
+// Each stack starts with the exact font pptxFont() writes into the PPTX, so preview and export
+// match wherever that font is installed (Windows / Office); later entries are the closest
+// system fallbacks (macOS, Linux).
 export const CSS_FONTS: Record<FontKind, string> = {
-  sans: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif',
-  serif: '"Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif',
-  num: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+  sans: '"Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif',
+  serif: '"SimSun", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif',
+  num: 'Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif',
 };
 
+/** PPTX font for a font kind. Themes pick numerals via theme.numFont (biz → sans, ink → num/Georgia). */
 export function pptxFont(kind: FontKind, theme: Theme): string {
   if (kind === "serif") return "SimSun";
   if (kind === "num") return theme.id === "ink" ? "Georgia" : "Microsoft YaHei";

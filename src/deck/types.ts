@@ -38,12 +38,20 @@ export interface CoverSlide extends SlideBase {
   variant?: "cover" | "closing";
   kicker?: string;
   subtitle?: string;
+  /** Closing only: 2–3 one-line conclusions to recap. */
+  points?: string[];
+  /** Closing only: 1–2 asks (需要的支持 / 待决策). */
+  asks?: string[];
 }
 
 export interface BulletsSlide extends SlideBase {
   layout: "bullets";
   /** 2–4 points. */
   points: { head: string; body?: string }[];
+  /** Visual variant: horizontal cards (default), numbered list beside a big claim, or a timeline (plans / next steps). */
+  style?: "cards" | "list" | "timeline";
+  /** Index of the point to emphasise with the accent fill; undefined = none. */
+  emphasis?: number;
 }
 
 export interface StatItem {

@@ -6,7 +6,7 @@ import type { Deck, Material, Slide as DeckSlide } from "../deck/types";
 import type { Box, Para, Run, TextBox } from "../render/boxes";
 import { CANVAS_W } from "../render/boxes";
 import { pptxFont, THEMES, type Theme } from "../render/theme";
-import { barWidth, chartSeries, constantValue, fmtCell, fmtValue, LABEL_PX, niceAxis, PLOT, refLineSegments } from "../render/chart";
+import { barWidth, belowRef, chartSeries, constantValue, fmtCell, fmtValue, LABEL_PX, niceAxis, PLOT, refLineSegments, unitFromHeader } from "../render/chart";
 import type { BuiltSlide } from "../render/fit";
 
 const IN = (px: number) => px / 96;
@@ -252,18 +252,6 @@ function drawText(slide: Slide, b: TextBox, theme: Theme, pt: number) {
   });
 }
 
-/** Local stand-in for render/chart.ts belowRef (integrator: swap for the shared one). */
-export function localBelowRef(values: (number | null)[], ref: number | null): boolean[] {
-  return values.map((v) => ref != null && v != null && v < ref);
-}
-
-/** Local stand-in for render/chart.ts unitFromHeader: "营收（万）" → "万", "完成率(%)" → "%". */
-export function localUnitFromHeader(header: string): string | null {
-  const m = header.match(/[（(]\s*([^（）()]{1,8}?)\s*[）)]\s*$/);
-  if (m) return m[1];
-  return /%\s*$/.test(header) ? "%" : null;
-}
-
 function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart" }>, theme: Theme) {
   const { main, ref } = chartSeries(b.data, b.line);
   const labels = b.data.categories;
@@ -271,7 +259,9 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
   // Keep the decimals the preview shows (up to 2) instead of rounding 12.6 to 13.
   const dec = Math.min(2, Math.max(0, ...vals.map((v) => (Number.isInteger(v) ? 0 : (String(Math.round(v * 100) / 100).split(".")[1] ?? "").length))));
   const sans = pptxFont("sans", theme);
-  const unit = localUnitFromHeader(main.name);
+  const unit = main.percent ? null : unitFromHeader(main.name);
+  // Same "单位：万" label the preview draws at the chart's top-left.
+  if (unit) slide.addText(unit, { x: IN(b.x), y: IN(b.y - 4), w: IN(Math.min(240, b.w)), h: IN(22), fontFace: sans, fontSize: PT(16), color: C(theme.mute), margin: 0, valign: "top", lang: "zh-CN" });
   const fmt = main.percent ? `0${dec ? "." + "0".repeat(dec) : ""}"%"` : `#,##0${dec ? "." + "0".repeat(dec) : ""}`;
   const common: PptxGenJS.IChartOpts = {
     x: IN(b.x),
@@ -293,7 +283,7 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
     dataLabelFontSize: PT(LABEL_PX),
     dataLabelFontBold: true,
     dataLabelColor: C(theme.ink),
-    altText: `${b.data.tableName}：${main.name}${unit && !main.name.includes(unit) ? `（单位：${unit}）` : ""}`,
+    altText: `${b.data.tableName}：${main.name}${unit ? `（${unit}）` : ""}`,
     lang: "zh-CN",
   };
 
@@ -336,7 +326,7 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
   const slot = plotW / Math.max(1, labels.length);
   const gapPct = Math.max(0, Math.min(500, Math.round((slot / bw - 1) * 100)));
   const refConst = ref ? constantValue(ref.values) : null;
-  const below = localBelowRef(main.values, refConst);
+  const below = belowRef(main.values, refConst);
   if (refConst != null) {
     // Constant reference (e.g. monthly target): a dashed line across the whole plot, drawn beneath the
     // chart and broken where it would cross a value label, so numbers stay readable.

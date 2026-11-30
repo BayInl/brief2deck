@@ -7,7 +7,7 @@ import type { Deck } from "../deck/types";
 import { approxMeasurer, buildSlide, type BuiltSlide } from "../render/fit";
 import type { Box, TextBox } from "../render/boxes";
 import { THEMES } from "../render/theme";
-import { exportPptx, localBelowRef, localUnitFromHeader, provenanceLine, snapPt, textSizes } from "./pptx";
+import { exportPptx, provenanceLine, snapPt, textSizes } from "./pptx";
 import { deckFilename } from "./deliver";
 
 const material = parseMaterial(SAMPLE_MATERIAL);
@@ -126,13 +126,6 @@ describe("pptx · charts", () => {
     expect(s3).toContain('prstDash val="dash"'); // the (broken) target line stays
   });
 
-  it("local belowRef / unitFromHeader helpers", () => {
-    expect(localBelowRef([1200, null, 1080], 1150)).toEqual([false, false, true]);
-    expect(localBelowRef([1, 2], null)).toEqual([false, false]);
-    expect(localUnitFromHeader("营收（万）")).toBe("万");
-    expect(localUnitFromHeader("完成率(%)")).toBe("%");
-    expect(localUnitFromHeader("城市")).toBeNull();
-  });
 });
 
 describe("pptx · notes provenance", () => {

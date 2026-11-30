@@ -93,7 +93,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     band: "#ECE4D3",
     numFaint: "#E8DEC8",
     muted: "#8D9A9E",
-    warn: "#C2410C",
+    warn: "#B7791F",
     gapInk: "#9A6A00",
     gapFill: "#FFF4D6",
     onAccent: "#FBEFE2",

@@ -59,23 +59,48 @@ export function App() {
   }, []);
 
   // ── persistence ────────────────────────────────────────────────────────────
+  // Everything async reads the *latest* state from refs (never a closure captured before an `await`),
+  // so edits made while a generation / fact-check / rewrite is running are never overwritten.
   const issuesRef = useRef<FactIssue[] | null>(null);
   issuesRef.current = issues;
-  const persist = (d: Deck, s: Story | null = story, iss: FactIssue[] | null = issuesRef.current) => {
-    if (sample) return;
+  const deckRef = useRef<Deck | null>(null);
+  const storyRef = useRef<Story | null>(null);
+  storyRef.current = story;
+  const briefRef = useRef(brief);
+  briefRef.current = brief;
+  const textRef = useRef(materialText);
+  textRef.current = materialText;
+  const sampleRef = useRef(sample);
+  sampleRef.current = sample;
+  const pending = useRef(false);
+
+  async function saveNow() {
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(async () => {
-      try {
-        await getRepo().save({ deck: d, storyline: s ?? undefined, brief, materialText, cost: deckCost.current, issues: iss });
-        setLibrary(await getRepo().list());
-      } catch (e) {
-        setError(friendly(e));
-      }
-    }, 800);
+    pending.current = false;
+    const d = deckRef.current;
+    if (!d || sampleRef.current) return;
+    try {
+      await getRepo().save({ deck: d, storyline: storyRef.current ?? undefined, brief: briefRef.current, materialText: textRef.current, cost: deckCost.current, issues: issuesRef.current });
+      setLibrary(await getRepo().list());
+    } catch (e) {
+      setError(friendly(e));
+    }
+  }
+  const persist = () => {
+    if (sampleRef.current) return;
+    window.clearTimeout(saveTimer.current);
+    pending.current = true;
+    saveTimer.current = window.setTimeout(() => void saveNow(), 800);
   };
-  const updateDeck = (d: Deck) => {
+  /** The one way to change the deck: updates the ref first so concurrent writers always see the newest version. */
+  const commitDeck = (d: Deck | null, save = true) => {
+    deckRef.current = d;
     setDeck(d);
-    persist(d);
+    if (save && d) persist();
+  };
+  const updateDeck = (d: Deck) => commitDeck(d);
+  const flushPending = async () => {
+    if (pending.current) await saveNow();
   };
 
   // ── ① → ② ─────────────────────────────────────────────────────────────────
@@ -105,14 +130,17 @@ export function App() {
     setError("");
     setBusy("deck");
     setSample(false);
+    sampleRef.current = false;
+    await flushPending();
     const id = newId();
     // Placeholders from the storyline so the editor can show titles while pages stream in.
     const placeholders: Slide[] = story.items.map((it, k) => normalizeSlide({ layout: it.layout === "cover" ? "cover" : "bullets", title: it.title, points: [{ head: it.intent || it.title }] }, it, material, k));
-    let current = deckFrom(story, brief, placeholders, id);
     const flags = story.items.map(() => false);
-    setDeck(current);
+    commitDeck(deckFrom(story, brief, placeholders, id), false);
     setReady([...flags]);
     setIssues(null);
+    issuesRef.current = null;
+    setSnaps([]);
     setScreen(3);
     abort.current = new AbortController();
     let ok = false;
@@ -124,9 +152,12 @@ export function App() {
         story,
         {
           onSlide: (k, s) => {
-            current = { ...current, slides: current.slides.map((x, j) => (j === k ? s : x)), updatedAt: Date.now() };
+            const cur = deckRef.current;
+            if (!cur || cur.id !== id) return;
+            // Merge into the live deck (the user may have edited or re-themed meanwhile); match by slide id.
+            const at = cur.slides.some((x) => x.id === s.id) ? cur.slides.findIndex((x) => x.id === s.id) : k;
+            commitDeck({ ...cur, slides: cur.slides.map((x, j) => (j === at ? s : x)), updatedAt: Date.now() }, false);
             flags[k] = true;
-            setDeck(current);
             setReady([...flags]);
             setPartial(null);
           },
@@ -142,20 +173,28 @@ export function App() {
     } finally {
       setBusy("");
       setPartial(null);
-      setReady(current.slides.map(() => true));
-      persist(current, story, null);
+      const cur = deckRef.current;
+      if (cur && cur.id === id) {
+        setReady(cur.slides.map(() => true));
+        persist();
+      }
     }
-    if (ok && verify) await runFactcheck(current);
+    const cur = deckRef.current;
+    if (ok && verify && cur && cur.id === id) await runFactcheck(cur);
   }
 
   // ── AI fact check ─────────────────────────────────────────────────────────
   async function runFactcheck(d: Deck) {
     setChecking(true);
     try {
-      const r = await factcheckDeck(getLlm(), brief, material, d);
+      const r = await factcheckDeck(getLlm(), brief, material, deckRef.current?.id === d.id ? deckRef.current : d);
       deckCost.current += r.cost;
-      setIssues(r.issues);
-      persist(d, story, r.issues);
+      // The user may have switched to another deck meanwhile: then these issues belong to nobody.
+      if (deckRef.current?.id === d.id) {
+        setIssues(r.issues);
+        issuesRef.current = r.issues;
+        persist();
+      }
     } catch (e) {
       setError(`核验没有完成：${friendly(e)}`);
     } finally {
@@ -163,53 +202,74 @@ export function App() {
     }
   }
   async function applyIssue(issue: FactIssue) {
-    if (!deck) return;
-    const k = deck.slides.findIndex((s) => s.id === issue.slideId);
-    const fixed = k >= 0 ? applyFix(deck.slides[k], issue) : null;
-    const rest = (issues ?? []).filter((i) => i.id !== issue.id);
+    const d = deckRef.current;
+    if (!d) return;
+    const k = d.slides.findIndex((x) => x.id === issue.slideId);
+    const fixed = k >= 0 ? applyFix(d.slides[k], issue) : null;
+    const rest = (issuesRef.current ?? []).filter((i) => i.id !== issue.id);
     setIssues(rest);
     issuesRef.current = rest;
     if (fixed) await onSlide(k, fixed, true);
-    else persist(deck, story, rest);
+    else persist();
   }
   function ignoreIssue(issue: FactIssue) {
-    if (!deck) return;
-    const rest = (issues ?? []).filter((i) => i.id !== issue.id);
+    const rest = (issuesRef.current ?? []).filter((i) => i.id !== issue.id);
     setIssues(rest);
-    persist(deck, story, rest);
+    issuesRef.current = rest;
+    persist();
   }
 
   // ── editor actions ─────────────────────────────────────────────────────────
   async function onSlide(index: number, s: Slide, snapshot = false) {
-    if (!deck) return;
-    if (snapshot && !sample) setSnaps(await getRepo().pushSnapshot(deck.id, deck.slides[index]));
-    updateDeck({ ...deck, slides: deck.slides.map((x, k) => (k === index ? s : x)), updatedAt: Date.now() });
+    const d0 = deckRef.current;
+    if (!d0) return;
+    if (snapshot && !sampleRef.current) {
+      const snaps = await getRepo().pushSnapshot(d0.id, d0.slides[index]);
+      if (deckRef.current?.id === d0.id) setSnaps(snaps);
+    }
+    const d = deckRef.current;
+    if (!d || d.id !== d0.id) return;
+    updateDeck({ ...d, slides: d.slides.map((x, k) => (k === index ? s : x)), updatedAt: Date.now() });
   }
   async function onRewrite(index: number, instruction: string) {
-    if (!deck) return;
+    const d0 = deckRef.current;
+    if (!d0) return;
     setError("");
     try {
-      if (!sample) setSnaps(await getRepo().pushSnapshot(deck.id, deck.slides[index]));
-      const r = await rewriteSlide(getLlm(), brief, material, deck, index, instruction);
+      if (!sampleRef.current) {
+        const snaps = await getRepo().pushSnapshot(d0.id, d0.slides[index]);
+        if (deckRef.current?.id === d0.id) setSnaps(snaps);
+      }
+      const r = await rewriteSlide(getLlm(), brief, material, d0, index, instruction);
       deckCost.current += r.cost;
-      updateDeck({ ...deck, slides: deck.slides.map((x, k) => (k === index ? r.slide : x)), updatedAt: Date.now() });
+      const d = deckRef.current;
+      if (!d || d.id !== d0.id) return;
+      updateDeck({ ...d, slides: d.slides.map((x) => (x.id === r.slide.id ? r.slide : x)), updatedAt: Date.now() });
     } catch (e) {
       setError(friendly(e));
     }
   }
   async function onUndo(index: number) {
-    if (!deck) return;
-    const snap = await getRepo().popSnapshot(deck.id, deck.slides[index].id);
-    setSnaps(await getRepo().snapshots(deck.id));
-    if (snap) updateDeck({ ...deck, slides: deck.slides.map((x, k) => (k === index ? snap.slide : x)), updatedAt: Date.now() });
+    const d0 = deckRef.current;
+    if (!d0) return;
+    const snap = await getRepo().popSnapshot(d0.id, d0.slides[index].id);
+    const snaps = await getRepo().snapshots(d0.id);
+    const d = deckRef.current;
+    if (!d || d.id !== d0.id) return;
+    setSnaps(snaps);
+    if (snap) updateDeck({ ...d, slides: d.slides.map((x) => (x.id === snap.slide.id ? snap.slide : x)), updatedAt: Date.now() });
   }
 
   // ── library / sample ───────────────────────────────────────────────────────
   function openSample() {
+    if (busy || checking) return;
+    void flushPending();
     setSample(true);
+    sampleRef.current = true;
     setMaterialText(SAMPLE_MATERIAL);
     const d = sampleDeck();
-    setDeck({ ...d, theme: brief.theme });
+    commitDeck({ ...d, theme: brief.theme }, false);
+    setSnaps([]);
     setReady(d.slides.map(() => true));
     setStory(null);
     setIssues(null);
@@ -218,14 +278,20 @@ export function App() {
     setScreen(3);
   }
   async function openDeck(id: string) {
-    const rec = await getRepo().load(id);
     setShowLib(false);
+    if (busy || checking) {
+      setError("正在生成或核验中，请等它结束（或先点停止）再打开其他稿件。");
+      return;
+    }
+    await flushPending();
+    const rec = await getRepo().load(id);
     if (!rec) return;
     setSample(false);
+    sampleRef.current = false;
     setBrief(rec.brief);
     setMaterialText(rec.materialText);
     setStory(rec.storyline ?? null);
-    setDeck(rec.deck);
+    commitDeck(rec.deck, false);
     setReady(rec.deck.slides.map(() => true));
     setIssues(rec.issues ?? null);
     deckCost.current = rec.cost;
@@ -235,12 +301,18 @@ export function App() {
     setScreen(3);
   }
   async function removeDeck(id: string) {
-    await getRepo().remove(id);
-    setLibrary(await getRepo().list());
-    if (deck?.id === id) {
-      setDeck(null);
+    if (deckRef.current?.id === id) {
+      if (busy || checking) {
+        setError("这份稿件正在生成或核验，请先停止再删除。");
+        return;
+      }
+      window.clearTimeout(saveTimer.current); // never let a pending autosave resurrect it
+      pending.current = false;
+      commitDeck(null, false);
       setScreen(1);
     }
+    await getRepo().remove(id);
+    setLibrary(await getRepo().list());
   }
 
   const reachable: Screen[] = [1, ...(story ? [2 as Screen] : []), ...(deck ? [3 as Screen] : [])];
@@ -282,7 +354,7 @@ export function App() {
           onStop={() => abort.current?.abort()}
           issues={issues}
           checking={checking}
-          onFactcheck={() => deck && void runFactcheck(deck)}
+          onFactcheck={() => deckRef.current && void runFactcheck(deckRef.current)}
           onApplyIssue={(i) => void applyIssue(i)}
           onIgnoreIssue={ignoreIssue}
           renderTopbar={(a) => topbar(a)}

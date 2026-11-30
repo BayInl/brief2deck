@@ -63,7 +63,7 @@ export function applyFix(s: Slide, issue: Pick<FactIssue, "path" | "quote" | "fi
   const keys = issue.path.split(".");
   let o: Record<string, unknown> = next;
   for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>;
-  o[keys[keys.length - 1]] = cur.replace(issue.quote, issue.fix);
+  o[keys[keys.length - 1]] = cur.replace(issue.quote, () => issue.fix as string);
   return next as unknown as Slide;
 }
 
@@ -84,11 +84,13 @@ problem 用一句话说明依据，不超过 40 字。先在心里核对完，�
 {"issues":[{"slide":3,"field":"title","quote":"前三季度存在缺口","fix":"Q2、Q3 存在缺口","problem":"Q1 实际 9.1 万高于目标 9.0 万","severity":"high"}]}
 没有问题时输出 {"issues":[]}。`;
   // Pages are keyed by their 1-based number: ids like "s0" made the model report off-by-one pages.
+  const truncated = m.tables.some((t) => t.rows.length > FC_ROWS);
   const lines = deck.slides.flatMap((s, k) => slideFields(s).map((f) => `${k + 1}.${f.path}: ${f.text}`));
-  const user = `主题：${deck.title}${p.scene ? `（${p.scene}）` : ""}\n\n幻灯片文字（页码.字段: 内容；slide 填页码数字）：\n${lines.join("\n")}\n\n材料：\n${materialBlock(m)}`;
-  return { system, user };
+  const user = `主题：${deck.title}${p.scene ? `（${p.scene}）` : ""}\n\n幻灯片文字（页码.字段: 内容；slide 填页码数字）：\n${lines.join("\n")}\n\n材料：\n${materialBlock(m, FC_ROWS)}`;
+  return { system: truncated ? system + `\n材料里的长表格只显示了前 ${FC_ROWS} 行：涉及未显示行的说法无法核对，不要报告。` : system, user };
 }
 
+const FC_ROWS = 80;
 export const FACTCHECK_MAX = 1500;
 
 export function estimateFactcheck(p: BriefParams, m: Material, deck: Deck): [number, number] {

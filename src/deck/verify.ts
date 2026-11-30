@@ -31,7 +31,7 @@ export function materialNumbers(m: Material): SourceNum[] {
     for (const r of t.rows)
       for (const c of r) {
         const info = cellInfo(c);
-        if (info) out.push({ value: info.value, scaled: info.value, percent: info.percent, source: t.id });
+        if (info) out.push({ value: info.value, scaled: info.value * info.scale, percent: info.percent, source: t.id });
       }
   return out;
 }
@@ -49,7 +49,8 @@ function displayTolerance(raw: string): number {
 /** Verbatim check: the number appears in the material. */
 export function findVerbatim(n: ParsedNumber, src: SourceNum[]): SourceNum | undefined {
   const abs = Math.abs(n.value);
-  return src.find((s) => s.value === n.value || (n.scaled !== n.value && s.scaled === n.scaled) || (n.value < 0 && s.value === abs && !s.percent));
+  // A percentage only matches a percentage and a plain number only a plain number ("18%" is not "18 家").
+  return src.find((s) => s.percent === n.percent && (s.value === n.value || (n.scaled !== n.value && s.scaled === n.scaled) || (n.value < 0 && s.value === abs && !s.percent)));
 }
 
 /**
@@ -58,8 +59,9 @@ export function findVerbatim(n: ParsedNumber, src: SourceNum[]): SourceNum | und
  * within the precision the number is displayed with.
  */
 export function findDerivation(n: ParsedNumber, pool: number[]): string | null {
-  const tol = displayTolerance(n.raw);
   const vals = [...new Set(pool)];
+  // With many candidate numbers (big tables) almost any integer is "reachable" by chance: demand a tighter match.
+  const tol = displayTolerance(n.raw) / (vals.length > 24 ? 5 : 1);
   for (const a of vals)
     for (const b of vals) {
       if (a === b || b === 0) continue;

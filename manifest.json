@@ -31,19 +31,6 @@
         },
         "resizable": true,
         "summary_template": "汇报成稿：{topic}"
-      },
-      {
-        "name": "debug",
-        "title": "Brief2Deck Spike",
-        "entry": "debug.html",
-        "min_size": {
-          "w": 640,
-          "h": 480
-        },
-        "default_size": {
-          "w": 960,
-          "h": 720
-        }
       }
     ],
     "form_factors": [

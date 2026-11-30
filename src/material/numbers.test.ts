@@ -20,8 +20,9 @@ describe("cellToNumber", () => {
   it.each(["", "-", "—", "N/A", "n/a", "暂无", "上海", "7月", "abc12"])("%s → null", (cell) => expect(cellToNumber(cell)).toBeNull());
 
   it("cellInfo reports percent", () => {
-    expect(cellInfo("104%")).toEqual({ value: 104, percent: true });
-    expect(cellInfo("860")).toEqual({ value: 860, percent: false });
+    expect(cellInfo("104%")).toEqual({ value: 104, percent: true, scale: 1 });
+    expect(cellInfo("860")).toEqual({ value: 860, percent: false, scale: 1 });
+    expect(cellInfo("1.2亿")).toEqual({ value: 1.2, percent: false, scale: 1e8 });
   });
 });
 

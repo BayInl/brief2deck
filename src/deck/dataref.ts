@@ -87,7 +87,9 @@ export function resolveDataRef(ref: DataRef, tables: MaterialTable[]): ResolvedD
 
   const series = vis.map((k) => {
     const infos = rows.map((r) => cellInfo(r[k]));
-    return { name: table.headers[k], values: infos.map((x) => (x ? x.value : null)), percent: infos.some((x) => x?.percent) };
+    // A column mixing "1.2亿" and "800万" must be put on one scale, or the bars compare 1.2 with 800.
+    const mixed = new Set(infos.filter((x) => x && !x.percent).map((x) => x!.scale)).size > 1;
+    return { name: table.headers[k], values: infos.map((x) => (x ? (mixed && !x.percent ? x.value * x.scale : x.value) : null)), percent: infos.some((x) => x?.percent) };
   });
   return {
     tableId: table.id,

@@ -82,7 +82,7 @@ export class DeckRepo {
   }
 
   async save(rec: DeckRecord): Promise<void> {
-    const size = JSON.stringify(rec).length;
+    const size = new TextEncoder().encode(JSON.stringify(rec)).length; // the host limit is in bytes; CJK is 3 bytes/char
     if (size > MAX_VALUE) throw new Error(`稿件过大（${Math.round(size / 1024)} KB），请精简材料后再保存`);
     await this.kv.set(kDeck(rec.deck.id), rec);
     const idx = (await this.list()).filter((d) => d.id !== rec.deck.id);

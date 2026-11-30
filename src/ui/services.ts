@@ -4,6 +4,7 @@ import { mockResponder } from "../ai/mock";
 import { DeckRepo, hostKV, memoryKV } from "../store/repo";
 import { signal } from "@preact/signals";
 import type { LedgerEntry } from "../ai/llm";
+import { HostError } from "../sdk/anna";
 import { connected, refreshBalance, spent } from "./state";
 
 /** Debug builds: force one model of MODEL_CHAIN (index) for comparisons; null = normal routing. */
@@ -19,6 +20,8 @@ let memRepo: DeckRepo | null = null;
 /** Mock is used whenever we are not inside Anna (standalone preview / local dev). */
 export function getLlm(): LlmAdapter {
   if (connected.value) return (host ??= hostLlm({ force: () => (__ANNA_DEBUG__ ? forcedModel.value : null) }));
+  // Inside Anna (opened with ?wid=) a failed connection must be an error, never a silent switch to the fake model.
+  if (connected.value === false && new URLSearchParams(location.search).get("wid")) throw new HostError("no_host", "未连接到 Anna，请在 Anna 中重新打开本应用");
   return (mock ??= mockLlm(mockResponder, { tokenDelayMs: 18, chunk: 20 }));
 }
 

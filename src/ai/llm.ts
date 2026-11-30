@@ -54,6 +54,17 @@ function isModelError(e: HostError): boolean {
   return /PROVIDER|not available|no longer available|ModelNotFound|unavailable|-32003|model/i.test(s) && !/QUOTA|quota/i.test(s);
 }
 
+/** The host call itself can't be cancelled, but the caller must stop waiting for it as soon as the user hits "stop". */
+function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return p;
+  if (signal.aborted) return Promise.reject(new HostError("aborted", "aborted"));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new HostError("aborted", "aborted"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
 const messages = (req: LlmRequest) => [{ role: "user", content: { type: "text", text: req.user } }];
 
 export function hostLlm(opts: { force?: () => number | null } = {}): LlmAdapter {
@@ -82,7 +93,7 @@ export function hostLlm(opts: { force?: () => number | null } = {}): LlmAdapter 
       if (!anna) throw new HostError("no_host", "未连接到 Anna");
       const r = await withFallback(async (m) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const res: any = await anna.llm.complete({ messages: messages(req), systemPrompt: req.system, maxTokens: req.maxTokens, thinking: false, modelPreferences: { hints: [{ name: m.hint }] } }, { timeoutMs: 180_000 });
+        const res: any = await abortable(anna.llm.complete({ messages: messages(req), systemPrompt: req.system, maxTokens: req.maxTokens, thinking: false, modelPreferences: { hints: [{ name: m.hint }] } }, { timeoutMs: 180_000 }), req.signal);
         const model = res?.model ?? m.hint;
         const info = modelByName(model) ?? m;
         return {

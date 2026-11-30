@@ -31,11 +31,12 @@ export function cellToNumber(cell: string | undefined | null): number | null {
   return Number.isFinite(v) ? v : null;
 }
 
-/** Same as cellToNumber but reports whether the cell was a percentage. */
-export function cellInfo(cell: string | undefined | null): { value: number; percent: boolean } | null {
+/** Same as cellToNumber but reports whether the cell was a percentage and which 万/亿 scale word it carried. */
+export function cellInfo(cell: string | undefined | null): { value: number; percent: boolean; scale: number } | null {
   const v = cellToNumber(cell);
   if (v == null) return null;
-  return { value: v, percent: /%/.test(String(cell)) };
+  const word = /(万|亿|千|k|K)[元个家人次件台单户份]?\s*$/.exec(String(cell).trim())?.[1];
+  return { value: v, percent: /%/.test(String(cell)), scale: word ? SCALE[word] : 1 };
 }
 
 // A number token: optional sign, digits with thousands separators, optional decimals,

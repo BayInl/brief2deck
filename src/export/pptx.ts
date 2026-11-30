@@ -28,7 +28,18 @@ export interface ExportInput {
   built: BuiltSlide[];
 }
 
-export async function exportPptx({ deck, built }: ExportInput, Pptx?: typeof PptxGenJS): Promise<Uint8Array> {
+/** Strip characters that are illegal in XML 1.0 (pasted text may contain them) — PowerPoint would offer to "repair" the file. */
+// eslint-disable-next-line no-control-regex
+const XML_BAD = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+function scrub<T>(v: T): T {
+  if (typeof v === "string") return v.replace(XML_BAD, "") as unknown as T;
+  if (Array.isArray(v)) return v.map(scrub) as unknown as T;
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, scrub(x)])) as T;
+  return v;
+}
+
+export async function exportPptx(input: ExportInput, Pptx?: typeof PptxGenJS): Promise<Uint8Array> {
+  const { deck, built } = scrub(input);
   const Ctor = Pptx ?? (await import("pptxgenjs")).default;
   const pptx = new Ctor();
   pptx.layout = "LAYOUT_WIDE";
@@ -128,7 +139,9 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
   const { main, ref } = chartSeries(b.data, b.line);
   const labels = b.data.categories;
   const vals = main.values.map((v) => v ?? 0);
-  const fmt = main.percent ? '0"%"' : "#,##0";
+  // Keep the decimals the preview shows (up to 2) instead of rounding 12.6 to 13.
+  const dec = Math.min(2, Math.max(0, ...vals.map((v) => (Number.isInteger(v) ? 0 : (String(Math.round(v * 100) / 100).split(".")[1] ?? "").length))));
+  const fmt = main.percent ? `0${dec ? "." + "0".repeat(dec) : ""}"%"` : `#,##0${dec ? "." + "0".repeat(dec) : ""}`;
   const common: PptxGenJS.IChartOpts = {
     x: IN(b.x),
     y: IN(b.y),

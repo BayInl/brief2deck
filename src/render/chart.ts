@@ -91,3 +91,20 @@ export function refLineSegments(x0: number, x1: number, lineY: number, bars: { c
   if (at < x1) segs.push([at, x1]);
   return segs.filter(([a, b]) => b - a > 4);
 }
+
+/**
+ * Unit label for a value column, from its parenthesised unit: "付费会员（万）" → "单位：万",
+ * "营收(万元)" → "单位：万元". Percent columns ("完成率（%）") and headers without a unit → null.
+ */
+export function unitFromHeader(header: string): string | null {
+  const m = header.trim().match(/[（(]\s*([^（）()]+?)\s*[）)]\s*$/);
+  if (!m) return null;
+  const unit = m[1];
+  if (/[%％‰]|百分/.test(unit)) return null;
+  return `单位：${unit}`;
+}
+
+/** Per value: true when it is strictly below the constant reference (e.g. a monthly target). */
+export function belowRef(values: (number | null)[], ref: number | null): boolean[] {
+  return values.map((v) => ref != null && v != null && Number.isFinite(v) && v < ref);
+}

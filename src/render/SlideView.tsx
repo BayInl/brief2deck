@@ -2,9 +2,9 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CSSProperties, JSX } from "preact";
 import { CANVAS_H, CANVAS_W, type Box, type Para, type TextBox } from "./boxes";
-import { textCss } from "./measure-dom";
+import { gapChipCss, runCss, textCss } from "./measure-dom";
 import { CSS_FONTS, type Theme } from "./theme";
-import { barWidth, chartSeries, constantValue, fmtCell, fmtValue, LABEL_PX, niceAxis, PLOT, refLineSegments } from "./chart";
+import { barWidth, belowRef, chartSeries, constantValue, fmtCell, fmtValue, LABEL_PX, niceAxis, PLOT, refLineSegments, unitFromHeader } from "./chart";
 import { extractNumbers } from "../material/numbers";
 import { GAP_MARK } from "../deck/types";
 import type { SlideVerification } from "../deck/verify";
@@ -63,7 +63,7 @@ function BoxView({ b, theme, proof, verification }: { b: Box; theme: Theme; proo
       return <div class={`bx bx-rect${b.texture ? " bx-texture" : ""}`} style={st} />;
     }
     case "text":
-      return <TextView b={b} proof={proof} verification={verification} />;
+      return <TextView b={b} theme={theme} proof={proof} verification={verification} />;
     case "chart":
       return (
         <div class="bx" style={pos(b)}>
@@ -81,28 +81,35 @@ function BoxView({ b, theme, proof, verification }: { b: Box; theme: Theme; proo
   }
 }
 
-function TextView({ b, proof, verification }: { b: TextBox; proof: boolean; verification?: SlideVerification }) {
+function TextView({ b, theme, proof, verification }: { b: TextBox; theme: Theme; proof: boolean; verification?: SlideVerification }) {
   const s = b.style;
   const justify = s.valign === "bottom" ? "flex-end" : s.valign === "middle" ? "center" : "flex-start";
   const css = `${textCss(s)};color:${s.color};text-align:${s.align ?? "left"};justify-content:${justify};${b.rotate ? `transform:rotate(${b.rotate}deg);` : ""}`;
   return (
     <div class={`bx bx-text${b.overflow ? " bx-overflow" : ""}`} data-role={b.role} style={`${css};left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`}>
       {b.paras.map((p, i) => (
-        <ParaView key={i} p={p} style={s} last={i === b.paras.length - 1} proof={proof} verification={verification} />
+        <ParaView key={i} p={p} style={s} theme={theme} last={i === b.paras.length - 1} proof={proof} verification={verification} />
       ))}
     </div>
   );
 }
 
-function ParaView({ p, style, last, proof, verification }: { p: Para; style: TextBox["style"]; last: boolean; proof: boolean; verification?: SlideVerification }) {
+function ParaView({ p, style, theme, last, proof, verification }: { p: Para; style: TextBox["style"]; theme: Theme; last: boolean; proof: boolean; verification?: SlideVerification }) {
   return (
     <p style={{ margin: 0, marginBottom: last ? 0 : `${style.paraGap ?? 0}px`, paddingLeft: p.bullet ? `${style.size * 1.1}px` : undefined, position: "relative" }}>
       {p.bullet && <span class="bx-dot" style={{ top: `${style.size * ((style.lineHeight ?? 1.3) / 2) - 5}px` }} />}
-      {p.runs.map((r, i) => (
-        <span key={i} style={{ fontSize: r.scale ? `${style.size * r.scale}px` : undefined, color: r.color, fontWeight: r.weight, fontFamily: r.font ? CSS_FONTS[r.font] : undefined }}>
-          {proof ? markNumbers(r.text, verification) : r.text}
-        </span>
-      ))}
+      {p.runs.map((r, i) =>
+        r.gap ? (
+          // material-gap placeholder: amber fill-in chip (same padding the measurer accounts for)
+          <span key={i} class="bx-gap" title="材料中未提供，请补充" style={[runCss(r, style), gapChipCss(theme.gapFill, theme.gapInk)].filter(Boolean).join(";")}>
+            {r.text}
+          </span>
+        ) : (
+          <span key={i} style={[runCss(r, style), r.color ? `color:${r.color}` : ""].filter(Boolean).join(";") || undefined}>
+            {proof ? markNumbers(r.text, verification) : r.text}
+          </span>
+        ),
+      )}
     </p>
   );
 }
@@ -143,7 +150,8 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
   const cats = b.data.categories;
   const W = b.w;
   const H = b.h;
-  const font = CSS_FONTS[theme.numFont === "num" ? "num" : "sans"];
+  // PPTX data labels use Microsoft YaHei: the preview labels use the same (sans) stack.
+  const font = CSS_FONTS.sans;
   if (b.type === "pie") return <PieSvg b={b} theme={theme} />;
   const vals = main.values.map((v) => v ?? 0);
   const axis = niceAxis([...vals, ...(ref?.values.map((v) => v ?? 0) ?? [])]);
@@ -163,8 +171,19 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
         ? [[left, W - right] as [number, number]]
         : [];
   const hl = b.highlight ? cats.indexOf(b.highlight) : -1;
+  // Bars below a constant reference (e.g. 月目标) are drawn in the warning colour; with a highlight,
+  // the other bars are toned down so the highlighted one still stands out.
+  const below = belowRef(main.values, b.type === "bar" ? refConst : null);
+  const barFill = (i: number) => (below[i] ? theme.warn : hl < 0 || i === hl ? theme.accent : theme.muted);
+  const barOpacity = (i: number) => (below[i] && hl >= 0 && i !== hl ? 0.45 : 1);
+  const unit = main.percent ? null : unitFromHeader(main.name);
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow: "visible", fontFamily: CSS_FONTS.sans }}>
+      {unit && (
+        <text class="chart-unit" x={0} y={14} font-size={16} fill={theme.mute}>
+          {unit}
+        </text>
+      )}
       {axis.ticks.map((t) => (
         <g key={t}>
           <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={theme.line} stroke-width={1} />
@@ -174,7 +193,7 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
         </g>
       ))}
       {b.type === "bar" &&
-        vals.map((v, i) => <rect key={i} x={cx(i) - bw / 2} y={Math.min(y(v), y(0))} width={bw} height={Math.abs(y(0) - y(v))} rx={6} fill={hl < 0 || i === hl ? theme.accent : theme.muted} />)}
+        vals.map((v, i) => <rect key={i} x={cx(i) - bw / 2} y={Math.min(y(v), y(0))} width={bw} height={Math.abs(y(0) - y(v))} rx={6} fill={barFill(i)} opacity={barOpacity(i)} />)}
       {b.type === "line" && (
         <g>
           <polyline points={vals.map((v, i) => `${cx(i)},${y(v)}`).join(" ")} fill="none" stroke={theme.accent} stroke-width={4} stroke-linejoin="round" />

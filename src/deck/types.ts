@@ -137,3 +137,44 @@ export interface Material {
 }
 
 export const GAP_MARK = "[待补充]";
+
+// ---- Storyline (故事线) and brief parameters ----
+
+export interface OutlineItem {
+  id: string;
+  /** Point-of-view headline. */
+  title: string;
+  layout: LayoutId;
+  /** What the page will contain (shown under the title in the storyline screen). */
+  intent?: string;
+  sources?: string[];
+  section?: string;
+  variant?: "cover" | "closing";
+}
+
+export interface MaterialGap {
+  page?: number;
+  text: string;
+}
+
+export interface Storyline {
+  title: string;
+  thesis: string;
+  items: OutlineItem[];
+  gaps: MaterialGap[];
+}
+
+export const SCENES = ["周报", "复盘", "述职", "提案", "课堂", "通用"] as const;
+export type Scene = (typeof SCENES)[number];
+
+export interface BriefParams {
+  topic: string;
+  scene: Scene;
+  audience: string;
+  pages: number;
+  thesisHint: string;
+  theme: ThemeId;
+  org: string;
+}
+
+export const DEFAULT_BRIEF: BriefParams = { topic: "", scene: "周报", audience: "", pages: 8, thesisHint: "", theme: "biz", org: "" };

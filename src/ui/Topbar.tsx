@@ -4,7 +4,17 @@ import { balance, connected, spent } from "./state";
 const STEPS = ["材料", "故事线", "成稿"];
 const NUM = ["壹", "贰", "叁"];
 
-export function Topbar({ step, children }: { step: 1 | 2 | 3; children?: ComponentChildren }) {
+export interface TopbarProps {
+  step: 1 | 2 | 3;
+  /** Steps the user may jump back to. */
+  reachable?: (1 | 2 | 3)[];
+  onStep?: (s: 1 | 2 | 3) => void;
+  onLibrary?: () => void;
+  libraryCount?: number;
+  children?: ComponentChildren;
+}
+
+export function Topbar({ step, reachable = [], onStep, onLibrary, libraryCount, children }: TopbarProps) {
   return (
     <header class="topbar">
       <div class="brand">
@@ -17,19 +27,35 @@ export function Topbar({ step, children }: { step: 1 | 2 | 3; children?: Compone
         </div>
       </div>
       <nav class="steps" aria-label="步骤">
-        {STEPS.map((s, i) => (
-          <Fragment key={s}>
-            {i > 0 && <span class="dash" />}
-            <div class={`step${i + 1 === step ? " on" : i + 1 < step ? " done" : ""}`} aria-current={i + 1 === step ? "step" : undefined}>
-              <i>{i + 1 < step ? "✓" : NUM[i]}</i>
-              {s}
-            </div>
-          </Fragment>
-        ))}
+        {STEPS.map((s, i) => {
+          const n = (i + 1) as 1 | 2 | 3;
+          const can = n !== step && reachable.includes(n);
+          return (
+            <Fragment key={s}>
+              {i > 0 && <span class="dash" />}
+              <div
+                class={`step${n === step ? " on" : n < step ? " done" : ""}${can ? " link" : ""}`}
+                aria-current={n === step ? "step" : undefined}
+                role={can ? "button" : undefined}
+                tabIndex={can ? 0 : undefined}
+                onClick={can ? () => onStep?.(n) : undefined}
+                onKeyDown={can ? (e) => e.key === "Enter" && onStep?.(n) : undefined}
+              >
+                <i>{n < step ? "✓" : NUM[i]}</i>
+                {s}
+              </div>
+            </Fragment>
+          );
+        })}
       </nav>
       <div class="top-right">
         {children}
-        <div class="meter" title={connected.value === false ? "未连接 Anna：独立预览模式" : "余额来自 llm.catalog（免费查询）"}>
+        {onLibrary && (
+          <button class="btn ghost sm" onClick={onLibrary}>
+            我的稿件{libraryCount ? ` · ${libraryCount}` : ""}
+          </button>
+        )}
+        <div class="meter" title={connected.value === false ? "未连接 Anna：离线演示模式" : "余额来自 llm.catalog（免费查询）；本份 = 这份稿件已花费的额度"}>
           <span class="coin" />
           <span class="lbl">余额</span> <b>{balance.value != null ? balance.value : connected.value === false ? "—" : "…"}</b> CU
           <span class="sep" />

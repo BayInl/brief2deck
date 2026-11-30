@@ -76,7 +76,37 @@ function App() {
         };
       },
     ],
-    ["1 llm.catalog（免费，余额）", () => call("llm", "catalog", {})],
+    [
+      "1 llm.catalog（免费，余额 + 文本模型单价摘要）",
+      async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const cat: any = await call("llm", "catalog", {});
+        const { models = [], ...rest } = cat ?? {};
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const pick = (m: any) => ({
+          name: m.modelName,
+          def: m.isPlatformDefault,
+          pref: m.isUserPreferred,
+          price: m.pricing,
+          maxOut: m.capabilities?.maxOutputTokens,
+          ctx: m.capabilities?.contextLength,
+          thinking: m.capabilities?.thinking,
+          structured: m.capabilities?.supportsStructuredOutput,
+        });
+        const byType: Record<string, number> = {};
+        for (const m of models) for (const s of m.serviceTypes ?? []) byType[s] = (byType[s] ?? 0) + 1;
+        return {
+          rest,
+          byType,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          text: models.filter((m: any) => m.serviceTypes?.includes("text")).map(pick),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          imageDefaults: models
+            .filter((m: any) => m.serviceTypes?.some((s: string) => s.startsWith("image")) && (m.isPlatformDefault || m.isUserPreferred))
+            .map((m: any) => ({ name: m.modelName, def: m.isPlatformDefault, pref: m.isUserPreferred, price: m.pricing })),
+        };
+      },
+    ],
     [
       "2 pptxgenjs 生成（动态 chunk + CSP）",
       async () => {

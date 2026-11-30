@@ -163,7 +163,7 @@ export function Storyline({ brief, material, story, storyCost, verify, onVerify,
             </>
           )}
           <span class="vr hide-sm" />
-          <span class="muted hide-sm">{isOffline() ? "离线演示 · 不花额度" : `故事线已用 ${fmtCU(storyCost)} CU`}</span>
+          <span class="muted hide-sm">{isOffline() ? "离线演示 · 不花额度" : storyCost > 0 ? `故事线已用 ${fmtCU(storyCost)} CU` : ""}</span>
         </div>
         {error && <span class="err-line">{error}</span>}
         <label class="cb2" title="成稿后再请 AI 逐页对照材料核查文字：矛盾、编造的事实、算错的数字">

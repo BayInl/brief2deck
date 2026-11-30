@@ -35,7 +35,8 @@ export function chartSeries(data: ResolvedData, line?: string) {
 
 export function fmtValue(v: number | null, percent: boolean): string {
   if (v == null) return "";
-  const s = v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0 });
+  // Show the material's own precision (up to 2 decimals): 10.2 must not become "10".
+  const s = v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   return percent ? `${s}%` : s;
 }
 

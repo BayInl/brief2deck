@@ -326,7 +326,7 @@ function drawChart(pptx: PptxGenJS, slide: Slide, b: Extract<Box, { kind: "chart
   const slot = plotW / Math.max(1, labels.length);
   const gapPct = Math.max(0, Math.min(500, Math.round((slot / bw - 1) * 100)));
   const refConst = ref ? constantValue(ref.values) : null;
-  const below = belowRef(main.values, refConst);
+  const below = belowRef(main.values, refConst ?? ref?.values ?? null);
   if (refConst != null) {
     // Constant reference (e.g. monthly target): a dashed line across the whole plot, drawn beneath the
     // chart and broken where it would cross a value label, so numbers stay readable.

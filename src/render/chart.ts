@@ -104,7 +104,10 @@ export function unitFromHeader(header: string): string | null {
   return `单位：${unit}`;
 }
 
-/** Per value: true when it is strictly below the constant reference (e.g. a monthly target). */
-export function belowRef(values: (number | null)[], ref: number | null): boolean[] {
-  return values.map((v) => ref != null && v != null && Number.isFinite(v) && v < ref);
+/** Per value: true when it is strictly below its reference — a constant target, or a per-category target series. */
+export function belowRef(values: (number | null)[], ref: number | (number | null)[] | null): boolean[] {
+  return values.map((v, i) => {
+    const r = Array.isArray(ref) ? ref[i] : ref;
+    return r != null && v != null && Number.isFinite(v) && Number.isFinite(r) && v < r;
+  });
 }

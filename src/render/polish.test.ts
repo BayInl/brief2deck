@@ -186,6 +186,8 @@ describe("chart helpers", () => {
     expect(belowRef([1200, 1170, 1080, null], 1150)).toEqual([false, false, true, false]);
     expect(belowRef([1, 2], null)).toEqual([false, false]);
     expect(belowRef([1150], 1150)).toEqual([false]);
+    // per-quarter targets (季度目标) — Q2 and Q3 miss theirs
+    expect(belowRef([9.1, 10.2, 11.4, 12.6], [9.0, 10.5, 11.5, 12.5])).toEqual([false, true, true, false]);
   });
 });
 

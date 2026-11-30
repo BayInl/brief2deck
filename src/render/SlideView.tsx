@@ -173,7 +173,7 @@ function ChartSvg({ b, theme }: { b: Extract<Box, { kind: "chart" }>; theme: The
   const hl = b.highlight ? cats.indexOf(b.highlight) : -1;
   // Bars below a constant reference (e.g. 月目标) are drawn in the warning colour; with a highlight,
   // the other bars are toned down so the highlighted one still stands out.
-  const below = belowRef(main.values, b.type === "bar" ? refConst : null);
+  const below = belowRef(main.values, b.type === "bar" ? (refConst ?? ref?.values ?? null) : null);
   const barFill = (i: number) => (below[i] ? theme.warn : hl < 0 || i === hl ? theme.accent : theme.muted);
   const barOpacity = (i: number) => (below[i] && hl >= 0 && i !== hl ? 0.45 : 1);
   const unit = main.percent ? null : unitFromHeader(main.name);

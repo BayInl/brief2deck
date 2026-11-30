@@ -5,6 +5,7 @@ import type { BriefParams, Deck, Slide, Storyline as Story } from "../deck/types
 import { DEFAULT_BRIEF } from "../deck/types";
 import { parseMaterial } from "../material/parse";
 import { SAMPLE_MATERIAL, sampleDeck } from "../deck/sample";
+import { mockSlides } from "../ai/mock";
 import { deckFrom, generateDeck, generateStoryline, rewriteSlide, type StoryPeek } from "../ai/pipeline";
 import { normalizeSlide } from "../ai/normalize";
 import { applyFix, factcheckDeck, type FactIssue } from "../ai/factcheck";
@@ -304,7 +305,11 @@ export function App() {
     setSample(true);
     sampleRef.current = true;
     setMaterialText(SAMPLE_MATERIAL);
-    const d = sampleDeck();
+    // The showcase deck: the same pages the offline pipeline produces (list / cards / timeline bullets,
+    // gap placeholder, 总结与请求 closing, first-person notes).
+    const base = sampleDeck();
+    const slides = mockSlides().map((x) => (x.layout === "cover" && x.variant !== "closing" ? { ...x, kicker: "复盘汇报 · 销售运营部" } : x));
+    const d = { ...base, slides };
     commitDeck({ ...d, theme: brief.theme }, false);
     setSnaps([]);
     setReady(d.slides.map(() => true));

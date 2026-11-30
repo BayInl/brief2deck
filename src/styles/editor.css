@@ -169,7 +169,8 @@
 .pp-notes p { margin: 0; font-size: 17px; line-height: 1.7; color: #f3eee4; white-space: pre-wrap; }
 
 /* page management on thumbnails */
-.th-wrap { position: relative; min-width: 0; }
+.th-wrap { position: relative; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.th-wrap > .th { width: 100%; }
 .th-ops { position: absolute; top: 4px; right: 6px; display: none; gap: 2px; padding: 2px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--rule); border-radius: 7px; box-shadow: 0 1px 3px rgba(29, 26, 22, 0.15); z-index: 2; }
 .th-wrap:hover .th-ops, .th-wrap.sel .th-ops, .th-ops:focus-within { display: flex; }
 .th-ops .ib { width: 22px; height: 22px; border: 0; background: transparent; border-radius: 5px; font-size: 12px; line-height: 1; color: var(--ink-2); cursor: pointer; padding: 0; }
